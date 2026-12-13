@@ -69,6 +69,7 @@ namespace GK2.ZombieEngineer
                 p.porterDeliveries=new ConfigEntry<bool>{Value=true};
                 p.deliveries=new ConfigEntry<bool>{Value=true}; p.modEnabled=new ConfigEntry<bool>{Value=true};
                 p.engineerId=crafter.UniqueId.Id;
+                p.BindLeaves();
                 p.InstallDeliveries(Assembly.GetExecutingAssembly());
                 p.Refresh(p.world);
             }
@@ -224,10 +225,12 @@ namespace GK2.ZombieEngineer
             f.p.Refresh(f.p.world); AfterFindOrder(f.second);
             Check(f.zone.Orders.Count==1 && f.second.started && f.p.trips.Count==1,"replace abandoned reservation");
             RunPorterTests();
+            RunLeavesTests();
             Check(BepInEx.Log.Warnings.Count==0,String.Join("\n",BepInEx.Log.Warnings.ToArray()));
             f=new Fixture(); f.courier.fail=true; f.Dispatch();
             Check(f.zone.Orders.Count==0 && !f.courier.HasCaretakerExecutingOrder && f.p.trips.Count==0,"rollback failed start");
             Check(BepInEx.Log.Warnings.Count==1 && BepInEx.Log.Warnings[0].Contains("Test start failure"),"expected failure logged");
+            RunLeavesFailureTests();
             Console.WriteLine("OK: "+checks+" checks");
 #endif
         }

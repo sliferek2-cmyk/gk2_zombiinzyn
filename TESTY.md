@@ -1,8 +1,8 @@
-# Testy Zombie Engineer 0.3.0 alpha
+# Testy Zombie Engineer 0.4.0 alpha
 
 ## Automatyczne sprawdzenia poza grą
 
-W katalogu repozytorium z kompilatorem Mono można przetestować trzy pliki produkcyjne na modelu gry, Unity i BepInEx. Instalator pomija katalog `tests`.
+W katalogu repozytorium z kompilatorem Mono można przetestować cztery pliki produkcyjne na modelu gry, Unity i BepInEx. Instalator pomija katalog `tests`.
 
 ```sh
 mcs -langversion:5 -warnaserror -out:/tmp/EngineerTests.exe src/*.cs tests/*.cs
@@ -17,6 +17,16 @@ MONO_PATH="$CORE" mono --optimize=-inline /tmp/EngineerHooks.exe
 ```
 
 Testy obejmują podział dostaw na stanowisko i strefę, ładunek, priorytet gry, ograniczenia ilościowe, rezerwacje, dostęp fabryczny, aktualność receptury, zmianę świata, obsługę błędu startu i usuwanie zleceń. Symulacja nie odtwarza rzeczywistej nawigacji, zachowania zapisu ani zwrotów gry.
+
+## Przetwarzanie liści na kopii zapisu
+
+1. Wgraj wersję 0.4.0 i sprawdź, czy przetwarzanie jest wyłączone przy pierwszym uruchomieniu. Wybierz inżyniera, wyłącz dostawy i powiadomienia. Przygotuj 1700 liści w kilku wspólnych skrzyniach oraz wolne miejsca na produkty. Na czas tej próby wyklucz inne źródła i odbiorców tych przedmiotów oraz limity F6.
+2. W **F9 → Nadwyżki** zaznacz **Przetwarzaj liście w tle**, zostaw 500 liści, wybierz wszystkie produkty po jednej partii i zapisz. Zamknij F9. Po przetworzeniu sprawdź zapas 500 liści, przyrost 60 węgla, 120 torfu i 30 czystego papieru. Porównaj z raportem po ponownym otwarciu F9.
+3. Ustaw własny próg 0 i proporcje 2:1:1. Przy 250 wolnych liściach powinno powstać 20 węgla, 20 torfu i 5 papieru. Powtórz z wyłączonymi produktami i sprawdź przekierowanie na pozostałe receptury. Wartości ujemne, tekst lub liczba partii spoza 1–9 nie powinny nadpisywać poprawnych ustawień.
+4. Ustaw limit F9 dla węgla, którego nie przekroczy tylko jedna pełna partia. Ustaw niższy limit w F6 i sprawdź, czy działa ten drugi. Przetestuj STOP oraz puste pole F9. Ustaw źródło progu liści na F6, zmień w nim limit, usuń go i sprawdź zatrzymanie przetwarzania. Wróć do trybu własnego progu.
+5. Sprawdź zapełnione oraz filtrowane skrzynie, istniejące rezerwacje dostaw, brak inżyniera, pauzę i co-op. Liście nie powinny znikać bez produktu. Sprawdź przycisk **Wyłącz teraz**. Ponownie wczytaj zapis i sprawdź zachowanie ustawień oraz wyzerowanie liczników.
+
+Testy poza grą używają modelu F6. Obejmują również częściowe przyjęcie produktu oraz błąd powiadomienia po zmianie zawartości skrzyni.
 
 ## Tragarze na kopii zapisu
 
@@ -41,8 +51,8 @@ Na czas tej części wyłącz **Tragarze między strefami**.
 
 ## Regresja raportu i instalatora na kopii zapisu
 
-1. Aktualizacja z 0.2.0 lub 0.1.3: zamknij grę, uruchom CMD z nowej paczki. Install.log kończy się ZAINSTALOWANO, stary DLL jest poza BepInEx. W BepInEx/LogOutput.log jest tylko jedno uruchomienie Zombie Engineer 0.3.0. F6, F7 i F8 nadal działają.
-2. W F9 sprawdź nieprzezroczyste tło, dwie przewijane kolumny, cztery zakładki, czytelność przy rozdzielczości używanej dotychczas oraz +/- przy większej rozdzielczości. Zmień filtr i wybierz inżyniera. Dotychczasowy ID pozostaje, o ile zombie nadal występuje w rejestrze.
+1. Aktualizacja z 0.3.0, 0.2.0 lub 0.1.3 — zamknij grę, uruchom CMD z nowej paczki. Install.log kończy się ZAINSTALOWANO, stary DLL jest poza BepInEx. W BepInEx/LogOutput.log jest tylko jedno uruchomienie Zombie Engineer 0.4.0. F6, F7 i F8 nadal działają.
+2. W F9 sprawdź nieprzezroczyste tło, dwie przewijane kolumny, pięć zakładek, czytelność przy rozdzielczości używanej dotychczas oraz +/- przy większej rozdzielczości. Zmień filtr i wybierz inżyniera. Dotychczasowy ID pozostaje, o ile zombie nadal występuje w rejestrze.
 3. W Stanowiska / receptury znajdź rzemieślnika przy prasie do winogron lub kamieniu młyńskim, któremu przydzielono konkretną recepturę. Porównaj nazwę oraz ilość potrzebną na jedną partię z natywnym ekranem receptury. Podaj faktycznie wyświetlane liczby, jeśli są różnice.
 4. Dla receptury nierozpoczętej wymagającej 5 szt. konkretnego surowca zorganizuj 2 szt. w indeksowanym inwentarzu strefy. Oczekiwane przy kompletnym odczycie: potrzeba 5, lokalnie 2, brakuje 3. Są to przykładowe liczby testowe, nie założenie o rzeczywistej recepturze. Po dostawie 3 szt. odśwież; brakuje 0. Nie traktuj obecności fizycznego zapasu jako gwarancji dostępności dla zombie.
 5. Rozpocznij recepturę, pozwól jej pobrać składniki. Brakuje = —, aby nie interpretować zużytego surowca jako niedoboru dla trwającej partii. Receptura bez wpisów w obu listach pokazuje brak składników w listach; brak bieżącej receptury pokazuje brak odczytu.

@@ -1,10 +1,12 @@
-# GK2 Zombie Engineer 0.3.0 alpha
+# GK2 Zombie Engineer 0.4.0 alpha
 
-**F9 → Wybór inżyniera**. Wyznacz inżyniera i włącz **Dostawy składników** oraz **Tragarze między strefami**. Obie opcje są domyślnie aktywne. Obsadzony dostawca uzupełnia braki lokalnie. Tragarz ze stacji na tej samej mapie może dostarczyć składniki z innej strefy. Panel można zamknąć i wyłączyć powiadomienia.
+Wyznacz inżyniera w **F9 → Wybór inżyniera**. W **F9 → Nadwyżki** możesz włączyć przetwarzanie liści na węgiel, torf i czysty papier. Po aktualizacji ta funkcja czeka na Twoją decyzję.
+
+Dostawy składników i kursy tragarzy między strefami są domyślnie aktywne. Dostawca uzupełnia braki lokalnie. Tragarz może dostarczyć składniki z innej strefy na tej samej mapie. Wszystkie trzy funkcje działają także przy zamkniętym F9 i wyłączonych powiadomieniach.
 
 Graveyard Keeper 2 na Windows, BepInEx 5 i HarmonyX. Tylko gra jednoosobowa. Wymagany build `1.013.6.4038afd58a` (GK2 Fixes) z SHA-256 `Assembly-CSharp.dll` równym `7f8170ceee77ca3750aae1532a989f696742ecccb16491090dffb3f52099dfa4`.
 
-## Instalacja i aktualizacja z 0.1.0–0.1.3 oraz 0.2.0
+## Instalacja i aktualizacja z 0.1.0–0.1.3, 0.2.0 i 0.3.0
 
 W GK2 Mod Managerze 0.3.3 zamknij grę i GOG Galaxy, zrób kopię zapisu i wybierz **Live Sync • GitHub → Zombie Engineer F9 (alpha) → Aktualizuj wybrany mod**. Manager zachowuje konfigurację i archiwizuje DLL w `mody/_kopie_pluginow/`.
 
@@ -13,8 +15,29 @@ W GK2 Mod Managerze 0.3.3 zamknij grę i GOG Galaxy, zrób kopię zapisu i wybie
 1. Zrób kopię zapisu, zamknij grę i GOG Galaxy.
 2. Rozpakuj nowy ZIP do folderu `mody` w katalogu gry. Uruchom **Zbuduj-i-zainstaluj.cmd z nowej paczki**.
 3. Instalator kompiluje lokalnie i dopiero po sukcesie aktualizuje `BepInEx/plugins/GK2.ZombieEngineer/GK2.ZombieEngineer.dll`. Dotychczasowy DLL archiwizuje poza BepInEx, w `GK2-Mod-Backups/ZombieEngineer` jako `.dll.bak`. Nie trzeba usuwać go ręcznie. Przy błędzie kompilacji stary DLL zostaje na miejscu. Bez pobierania zależności i bez podmiany plików gry.
-4. Wczytaj kopię zapisu jednoosobowego. F9 musi pokazywać **0.3.0 alpha**. Wybór inżyniera i konfiguracja pozostają bez zmian, jeśli ID nadal istnieje w rejestrze.
+4. Wczytaj kopię zapisu jednoosobowego. F9 musi pokazywać **0.4.0 alpha**. Wybór inżyniera i konfiguracja pozostają bez zmian, jeśli ID nadal istnieje w rejestrze.
 5. F9 → **Stanowiska / receptury**. Wyszukaj stanowisko, strefę, zombie lub nazwę składnika. Pod bieżącą recepturą jest tabela składników. Raport pokazuje także wykazane niedobory oraz ewentualne limity F6.
+
+## F9 → Nadwyżki
+
+1. Wyznacz inżyniera. Otwórz **Nadwyżki** i zaznacz **Przetwarzaj liście w tle**. Zwykłe dostawy i tragarze mogą pozostać wyłączeni.
+2. W polu **Zostaw liści** podaj minimalną liczbę liści we wszystkich dostępnych wspólnych skrzyniach łącznie. Domyślna wartość to **500**. Wartość **0** pozwala spożytkować wszystkie pełne partie.
+3. Opcjonalnie zaznacz **Użyj limitu liści z F6**. Inżynier zachowa wtedy tyle liści, ile wynosi aktywny limit w Global Stock Managerze. Brak limitu, wyłączony F6 albo STOP wstrzymuje przetwarzanie w tym trybie. Pamiętaj, że limit F6 może równocześnie ograniczyć produkcję nowych liści. Własny próg F9 działa niezależnie od limitu liści w F6.
+4. Wybierz produkty, liczbę partii na rundę (1–9) i ewentualne limity ich zapasów. Kliknij **Zapisz ustawienia**. Przycisk **Wyłącz teraz** zatrzymuje przetwarzanie bez czekania na zapis zmian w polach.
+
+| Produkt | Koszt jednej partii | Wynik jednej partii | Domyślne partie |
+| --- | ---: | ---: | ---: |
+| Węgiel | 50 liści | 10 | 1 |
+| Torf | 100 liści | 20 | 1 |
+| Czysty papier | 50 liści | 5 | 1 |
+
+**Przykład**. Przy 1700 liściach, zapasie 500 i proporcjach 1:1:1 inżynier wykona sześć pełnych rund, o ile wystarcza miejsca, limity na to pozwalają i liście są wolne. W skrzyniach przybędzie 60 sztuk węgla, 120 torfu i 30 czystego papieru. Ustawienie 2:1:1 da dwie partie węgla na każdą partię torfu i papieru.
+
+**Limit F9** dotyczy zapasu danego produktu we wspólnych skrzyniach. Puste pole usuwa dodatkowy limit, 0 zatrzymuje produkt. Każda pełna partia musi się zmieścić zarówno w limicie F9, jak i w aktywnych limitach F6 dla produktu i grupy. Jeśli do limitu węgla brakuje 6 sztuk, inżynier pominie partię 10 sztuk i przydzieli dostępną nadwyżkę pozostałym produktom. Rozpoznane limity F6 są sprawdzane na bieżąco. Błąd pomiaru wstrzymuje przetwarzanie. F9 nie zmienia ustawień F6.
+
+Są to receptury moda. Inżynier przetwarza liście bez dodatkowych stanowisk, paliwa, pracowników i punktów technologii. Co odświeżenie przelicza zapas i wykonuje do 27 partii ze wszystkich wybranych produktów. Pomija plecaki, prywatne inwentarze, skrzynie w trakcie przenoszenia i niedostępne strefy. Chroni wykryte rezerwacje dostaw i potrzeby nierozpoczętych receptur. Partie mogą łączyć liście z kilku skrzyń. Produkt trafia do wspólnej skrzyni w strefie, z której pobrano liście, z uwzględnieniem filtrów i wolnego miejsca. Przed rozpoczęciem zostaw miejsce na pełną partię. W razie niepełnego rozładunku mod próbuje wycofać wynik i zwrócić liście. Po błędzie sprawdź stan skrzyń oraz `BepInEx/LogOutput.log` przed wznowieniem.
+
+Raport pokazuje stan zapasów, liczbę wykorzystanych liści i wyprodukowanych przedmiotów od wczytania świata. Ustawienia są zapisywane w sekcji `[LeafRecycling]` (włącznik `RecycleLeaves`) pliku `BepInEx/config/pl.gk2.zombieengineer.cfg`. Liczniki sesji zerują się po ponownym wczytaniu. Gra musi być uruchomiona i bez pauzy.
 
 ## Tragarze między strefami
 
@@ -42,7 +65,7 @@ Opcja `Deliveries = true` w sekcji `[Engineer]` jest domyślnie włączona. Doty
 
 - Nowe, nieprzezroczyste okno, złote obramowania, małe oryginalne ikony pikselowe, większa typografia, kolorowe statusy i podział raportu na dwie niezależnie przewijane kolumny. Jest to kod interaktywnych kontrolek, nie obrazek/makieta. Układ inspirowany zaakceptowaną makietą i F6, bez gwarancji zgodności piksel w piksel.
 - Przyciski −/+ zmieniają preferowaną skalę (`Panel.WindowScale`), z automatycznym ograniczeniem do ekranu. Pozostałe zakładki także otrzymały nowe tło, przyciski i karty.
-- Zachowano wyszukiwanie i wybór dowolnego zombie, odwołanie oraz powiadomienia podczas rozgrywki. Wybór jest funkcją dodatkową, nie zawodem silnika gry. Przy zamkniętym F9 analiza działa, jeśli wybrano inżyniera i włączono dostawy lub powiadomienia.
+- Zachowano wyszukiwanie i wybór dowolnego zombie, odwołanie oraz powiadomienia podczas rozgrywki. Wybór jest funkcją dodatkową, nie zawodem silnika gry. Przy zamkniętym F9 analiza działa, jeśli wybrano inżyniera i włączono dostawy, powiadomienia lub przetwarzanie liści.
 
 ## Receptury i surowce
 
@@ -62,15 +85,15 @@ Raport odświeża się domyślnie co 2 s. Stanowiska strefy współdzielą jeden
 
 ## Bezpieczeństwo i ograniczenia
 
-Sonda startu receptury jest opcjonalna i tylko obserwuje wyniki. Dostawy działają od niej niezależnie. Podobnie jak [Smart Stock](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalStock.cs), mod używa zleceń gry, jej ruchu i czasu pobierania. Przy rozładunku przekazuje rzeczywisty niesiony stos do `Inventory.AddItemToInventory`. Smart Stock nie jest wymagany. Zlecenia inżyniera mają własne oznaczenie i są oferowane po zwykłych zadaniach gry, przed uzupełnianiem zapasów Smart Stock. Mod nie uruchamia produkcji i nie zmienia kolejki ani ustawień F6.
+Sonda startu receptury jest opcjonalna i tylko obserwuje wyniki. Dostawy działają od niej niezależnie. Podobnie jak [Smart Stock](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalStock.cs), mod używa zleceń gry, jej ruchu i czasu pobierania. Przy rozładunku przekazuje rzeczywisty niesiony stos do `Inventory.AddItemToInventory`. Smart Stock nie jest wymagany. Zlecenia inżyniera mają własne oznaczenie i są oferowane po zwykłych zadaniach gry, przed uzupełnianiem zapasów Smart Stock. Mod nie uruchamia receptur stanowisk i nie zmienia kolejki ani ustawień F6. Przetwarzanie nadwyżek zmienia zawartość skrzyń po osobnym włączeniu w F9.
 
 **Gra może zapisać lokalne zlecenie dostawcy.** Plan kursu pozostaje w pamięci bieżącego świata. Po wczytaniu kurs bez planu podlega przerwaniu lub zwrotowi przez grę. Sprawdź to na kopii zapisu przed użyciem w głównej rozgrywce.
 
-Aby wycofać aktualizację, wyłącz **Dostawy składników**, pozwól zakończyć kursy, zapisz grę i zamknij ją. Przenieś DLL 0.3.0 poza BepInEx. Przywróć kopię `.dll.bak` z `GK2-Mod-Backups/ZombieEngineer` pod nazwą `GK2.ZombieEngineer.dll` w folderze pluginu. Nie zostawiaj obu wersji w BepInEx. Zachowaj kopię zapisu sprzed aktualizacji.
+Aby wycofać aktualizację, wyłącz **Przetwarzaj liście w tle** oraz **Dostawy składników**, pozwól zakończyć kursy, zapisz grę i zamknij ją. Przenieś DLL 0.4.0 poza BepInEx. Przywróć kopię `.dll.bak` z `GK2-Mod-Backups/ZombieEngineer` pod nazwą `GK2.ZombieEngineer.dll` w folderze pluginu. Nie zostawiaj obu wersji w BepInEx. Zachowaj kopię zapisu sprzed aktualizacji.
 
 ## Status testów
 
-Kod 0.3.0 skompilowano w trybie C# 5 z oryginalnym `Assembly-CSharp.dll` zgodnym z SHA powyżej, BepInEx 5.4.23.3, HarmonyX oraz zastępczymi typami Unity i LazyBearTechnology. Testy obejmują symulację dostaw i osobne uruchomienie prawdziwych poprawek HarmonyX na tych obiektach. Instalacja na Windows, ruch, zwroty, zapis i współpraca z innymi modami wymagają sprawdzenia w grze. Zobacz [TESTY.md](TESTY.md). W razie problemu prześlij `Install.log`, `BepInEx/LogOutput.log` i zrzut F9 dla konkretnej receptury.
+Kod 0.4.0 skompilowano w trybie C# 5 z oryginalnym `Assembly-CSharp.dll` zgodnym z SHA powyżej, BepInEx 5.4.23.3, HarmonyX oraz zastępczymi typami Unity i LazyBearTechnology. Testy obejmują symulację przetwarzania liści, limitów F6 i dostaw oraz osobne uruchomienie prawdziwych poprawek HarmonyX na tych obiektach. Instalacja na Windows, ruch, zwroty, zapis i współpraca z innymi modami wymagają sprawdzenia w grze. Zobacz [TESTY.md](TESTY.md). W razie problemu prześlij `Install.log`, `BepInEx/LogOutput.log` i zrzut F9 dla konkretnej receptury.
 
 Źródła techniczne: [Smart Stock / LocalCoal.cs](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalCoal.cs), [Smart Stock / LocalLogs.cs](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalLogs.cs), [Global Stock Manager](https://github.com/sliferek2-cmyk/gk2_Global-Stock-Manager/blob/main/src/GlobalStockManager.cs), [Gildia Zombiaków](https://github.com/sliferek2-cmyk/gk2_GK2-Mod-Manager/blob/main/src/ZombieGuild.cs). Podstawą dostaw jest Zombie Engineer 0.1.3.
 

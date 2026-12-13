@@ -26,6 +26,7 @@ public class Item {
 public class Inventory {
     public Item Data=new Item("root",1);
     public int accept=Int32.MaxValue;
+    public string throwAfterAdd,throwAfterRemove;
     public List<Item> RemoveItemById(string id,int count,Item ignored,Item bag,bool flag) {
         var result=new List<Item>();
         foreach(var i in Data.Inventory.Where(x=>x.id==id && x.Count>0)) {
@@ -36,6 +37,7 @@ public class Inventory {
             count-=n;
             if(count==0) break;
         }
+        if(throwAfterRemove==id) throw new Exception("Test withdrawal callback");
         return result;
     }
     public bool AddItemToInventory(Item item,Item other,bool flag) {
@@ -43,6 +45,7 @@ public class Inventory {
         Data.Inventory.Add(new Item(item.id,n));
         item.Count-=n;
         Data.room-=n;
+        if(throwAfterAdd==item.id) throw new Exception("Test output callback");
         return item.IsEmpty;
     }
 }
@@ -203,6 +206,7 @@ public class LazyNetwork {
     public bool IsCoopGame;
 }
 public class MainGame {
+    public static bool IsGamePaused;
     public static MainGame Instance=new MainGame();
     public static MainGame PlayerData=Instance;
     public static ZombieSystemData ZombieSystemData;

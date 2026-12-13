@@ -8,6 +8,7 @@ public enum CraftStatus { OK }
 namespace BepInEx.Configuration {
     public class ConfigEntry<T> { public T Value; }
     public class ConfigFile {
+        public bool SaveOnConfigSet=true;
         public ConfigEntry<T> Bind<T>(string section,string key,T val,string doc) { return new ConfigEntry<T>{Value=val}; }
         public void Save() {}
     }

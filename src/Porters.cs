@@ -26,7 +26,7 @@ namespace GK2.ZombieEngineer
         ConfigEntry<bool> porterDeliveries;
         Harmony porterHarmony;
         bool porterReady;
-        MethodInfo startPath, removeItems, forceStop, getPoint, readFlag, writeFlag, syncBag, animate;
+        MethodInfo startPath, forceStop, getPoint, readFlag, writeFlag, syncBag, animate;
         object positionDestination, gdGraph;
         readonly Dictionary<object,PorterRun> porterRuns=new Dictionary<object,PorterRun>(new RefComparer());
         readonly HashSet<object> checkedPorters=new HashSet<object>(new RefComparer());
@@ -38,8 +38,8 @@ namespace GK2.ZombieEngineer
         void InstallPorters(Assembly game)
         {
             try {
-                Type movement=game.GetType("MovementComponent",true), item=game.GetType("Item",true);
-                Type inv=game.GetType("Inventory",true), moveType=game.GetType("MovementType",true);
+                Type movement=game.GetType("MovementComponent",true);
+                Type moveType=game.GetType("MovementType",true);
                 Type dest=movement.GetNestedType("DestinationType",Api);
                 positionDestination=Enum.Parse(dest,"Position");
                 gdGraph=Enum.Parse(moveType,"GDGraph");
@@ -51,8 +51,6 @@ namespace GK2.ZombieEngineer
                 animate=Method(wgoType,"SetTriggerToAnimator",typeof(void),typeof(string));
                 syncBag=Method(zombieType,"SyncPorterBackpackLayer",typeof(void));
                 getPoint=Method(game.GetType("GdPointsData",true),"GetGDPointDataById",game.GetType("GDPointData",true),typeof(string));
-                removeItems=Method(inv,"RemoveItemById",typeof(List<>).MakeGenericType(item),
-                    typeof(string),typeof(int),item,item,typeof(bool));
                 if(Find(zombieType,"porterInventory")==null || Find(movement,"status")==null)
                     throw new MissingMemberException("Porter inventory / navigation graphs");
                 forceStop=Method(movement,"ForceStop",typeof(void));
@@ -444,7 +442,6 @@ namespace GK2.ZombieEngineer
         void RefreshPorters()
         {
             if(!porterReady || !InSession()) return;
-            porterChests=null;
             try {
                 foreach(string key in blockedRoutes.Where(kv=>kv.Value<=Time.realtimeSinceStartup).Select(kv=>kv.Key).ToArray())
                     blockedRoutes.Remove(key);

@@ -20,7 +20,7 @@ namespace GK2.ZombieEngineer
         Type deliveryType, executorType;
         ConstructorInfo newDelivery, newItem, newId;
         MethodInfo findOrder, placeOrder, removeOrder, startOrder, abortPickup, moveToTarget;
-        MethodInfo lifted, containsItem, countItem, capacity, addCargo, getWgo, getLinkedStore;
+        MethodInfo lifted, containsItem, countItem, capacity, addCargo, removeItems, getWgo, getLinkedStore;
         readonly HashSet<object> scannedZones = new HashSet<object>(new RefComparer());
         readonly Dictionary<string,Trip> trips = new Dictionary<string,Trip>(StringComparer.OrdinalIgnoreCase);
         object storeCatalog;
@@ -59,7 +59,7 @@ namespace GK2.ZombieEngineer
         }
         void RefreshDeliveries()
         {
-            extraStores=null; scannedZones.Clear();
+            extraStores=null; porterChests=null; scannedZones.Clear();
             foreach(var pair in trips.ToArray())
                 if (ObjectId(Safe(pair.Value.Courier,"CaretakerExecutingOrder"))!=pair.Key) trips.Remove(pair.Key);
             RefreshPorters();
@@ -113,6 +113,8 @@ namespace GK2.ZombieEngineer
                 countItem=Method(item,"GetTotalCountInInventory",typeof(int),typeof(string),item,typeof(bool));
                 capacity=Method(item,"CanAddItemCountToInventory",typeof(int),itemDef,typeof(int),typeof(bool),item,typeof(bool));
                 addCargo=Method(inv,"AddItemToInventory",typeof(bool),item,item,typeof(bool));
+                removeItems=Method(inv,"RemoveItemById",typeof(List<>).MakeGenericType(item),
+                    typeof(string),typeof(int),item,item,typeof(bool));
                 getWgo=Method(worldData,"GetWgoData",wgoType,guidType);
                 getLinkedStore=Method(worldData,"GetWgoData",wgoType,typeof(string));
                 foreach(string n in new[]{"HasCaretakerExecutingOrder","CaretakerExecutingOrder","CaretakerPortableItem",
