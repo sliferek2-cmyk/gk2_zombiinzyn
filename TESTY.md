@@ -1,8 +1,37 @@
-# Testy akceptacyjne 0.1.3 (na kopii zapisu)
+# Testy Zombie Engineer 0.2.0 alpha
 
-Następujące testy są planem, nie potwierdzonymi wynikami w Unity.
+## Automatyczne sprawdzenia poza grą
 
-1. Aktualizacja 0.1.2: zamknij grę, uruchom CMD z nowej paczki. Install.log kończy się ZAINSTALOWANO, stary DLL jest poza BepInEx. W BepInEx/LogOutput.log jest tylko jedno uruchomienie Zombie Engineer 0.1.3. F6, F7 i F8 nadal działają.
+W katalogu repozytorium z kompilatorem Mono można przetestować oba pliki produkcyjne na modelu gry, Unity i BepInEx. Instalator pomija katalog `tests`.
+
+```sh
+mcs -langversion:5 -warnaserror -out:/tmp/EngineerTests.exe src/*.cs tests/*.cs
+mono /tmp/EngineerTests.exe
+```
+
+Osobno można sprawdzić, czy rzeczywisty HarmonyX instaluje i usuwa poprawki na symulowanych klasach gry. Ustaw `CORE` na pełną ścieżkę do katalogu `BepInEx/core` zawierającego `0Harmony.dll` i jego zależności.
+
+```sh
+mcs -langversion:5 -warnaserror -define:HARMONYX -r:"$CORE/0Harmony.dll" -out:/tmp/EngineerHooks.exe src/*.cs tests/*.cs
+MONO_PATH="$CORE" mono --optimize=-inline /tmp/EngineerHooks.exe
+```
+
+Testy obejmują podział dostaw na stanowisko i strefę, ładunek, priorytet gry, ograniczenia ilościowe, rezerwacje, dostęp fabryczny, aktualność receptury, zmianę świata, obsługę błędu startu i usuwanie zleceń. Symulacja nie odtwarza rzeczywistej nawigacji, zachowania zapisu ani zwrotów gry.
+
+## Dostawy w grze na kopii zapisu
+
+1. W F9 wyznacz inżyniera, włącz **Dostawy składników** i wyłącz powiadomienia. Obsadzaj kolejno zwykłą i małą stację dostawcy w strefie z recepturą. Zamknij F9. Sprawdź w logu `ZombieEngineer delivery: ready`, później `assigned`, a po dostarczeniu `delivered`.
+2. Dla składnika oznaczonego jako **Stanowisko** zostaw w nim np. 2 z potrzebnych 5 sztuk. Zapewnij 8 sztuk w obsługiwanej skrzyni. Gdy gra sama nie zleci dostawy, wolny dostawca powinien pójść po 3, pobrać i przynieść 3. Sprawdź, czy ubyły ze źródła. Uwzględnij ewentualne natychmiastowe zużycie przez produkcję.
+3. Dla **Strefy** przygotuj niedobór w magazynach wspólnych i zapas w lokalnej skrzyni poza indeksem lub pod dostępnym wejściem fabryki `_TOP`. Sprawdź wzrost wspólnego zapasu i ubytek w źródle. Przy zapasie wyłącznie w innej strefie bez wejścia oraz przy dwóch dostępach do tej samej skrzyni nie powinien powstać kurs.
+4. Sprawdź dwa brakujące surowce i dwóch dostawców. Dopuszczalne są dwa różne kursy. Jeden niedobór w strefie z dwiema skrzyniami nie może wygenerować dwóch takich samych zamówień. W F9 sprawdź liczbę kursów i wpis **W dostawie**.
+5. Przygotuj zwykłe zlecenie gry. Powinno mieć pierwszeństwo. Sprawdź zajętego dostawcę, niesiony ładunek, tragarza, zombie bez stanowiska i dostawcę z innej strefy. Inżynier nie powinien przejmować żadnego z nich. Powtórz z aktywnym Smart Stock i obserwuj także dostawy opału po obsłużeniu produkcji.
+6. Sprawdź brak miejsca, filtry, brak drogi, zmianę receptury, ręczne uzupełnienie braków, zniknięcie źródła i przesunięcie celu w drodze. Po anulowaniu sprawdź sumę w źródle, celu, ładunku i miejscu zwrotu. Sprawdź wznowienie działania po usunięciu przeszkody.
+7. Wyłącz dostawy lub odwołaj inżyniera w trakcie kursu. Bieżące zlecenie może się zakończyć. Nowe zlecenia F9 nie powinny powstawać. Sprawdź nieaktywną sondę startu, aktywny limit F6 oraz co-op.
+8. Zapisz grę podczas marszu po towar i osobno po pobraniu. Wczytaj każdy zapis. Sprawdź anulowanie nieaktualnego zlecenia, zwrot towaru i późniejsze wznowienie pracy. Wczytaj inny świat i upewnij się, że nie zostały stare kursy. Przed wycofaniem aktualizacji zakończ dostawy zgodnie z README.
+
+## Regresja raportu i instalatora na kopii zapisu
+
+1. Aktualizacja z 0.1.3: zamknij grę, uruchom CMD z nowej paczki. Install.log kończy się ZAINSTALOWANO, stary DLL jest poza BepInEx. W BepInEx/LogOutput.log jest tylko jedno uruchomienie Zombie Engineer 0.2.0. F6, F7 i F8 nadal działają.
 2. W F9 sprawdź nieprzezroczyste tło, dwie przewijane kolumny, cztery zakładki, czytelność przy rozdzielczości używanej dotychczas oraz +/- przy większej rozdzielczości. Zmień filtr i wybierz inżyniera. Dotychczasowy ID pozostaje, o ile zombie nadal występuje w rejestrze.
 3. W Stanowiska / receptury znajdź rzemieślnika przy prasie do winogron lub kamieniu młyńskim, któremu przydzielono konkretną recepturę. Porównaj nazwę oraz ilość potrzebną na jedną partię z natywnym ekranem receptury. Podaj faktycznie wyświetlane liczby, jeśli są różnice.
 4. Dla receptury nierozpoczętej wymagającej 5 szt. konkretnego surowca zorganizuj 2 szt. w indeksowanym inwentarzu strefy. Oczekiwane przy kompletnym odczycie: potrzeba 5, lokalnie 2, brakuje 3. Są to przykładowe liczby testowe, nie założenie o rzeczywistej recepturze. Po dostawie 3 szt. odśwież; brakuje 0. Nie traktuj obecności fizycznego zapasu jako gwarancji dostępności dla zombie.
@@ -11,7 +40,7 @@ Następujące testy są planem, nie potwierdzonymi wynikami w Unity.
 7. Sprawdź wspólny zapas skrzyni z dwoma stanowiskami. Każde ma własny odczyt partii; brak deklaracji, że oba mogą jednocześnie pobrać ten sam zapas. F6 pokazuje tylko potwierdzony cache; osiągnięty limit nadal jest potencjalną korelacją.
 8. Zamknij F9, zostaw przypisanego inżyniera. Długotrwałe wykryte problemy powinny generować ograniczone czasowo powiadomienia. Odwołanie inżyniera wyłącza komunikaty. Przejdź do menu, wczytaj inny zapis; nie mogą pozostać dane poprzedniego świata. Sprawdź także brak działania w co-op.
 9. Porównaj FPS przy 67+ zombie z wersją 0.1.1; przy problemach ustaw Analysis.RefreshSeconds=5 lub 10. W logu odszukaj `ZombieEngineer materials`, `ZombieEngineer activity` oraz ostrzeżenia dotyczące recipe/inventory. Prześlij log wraz z ekranem natywnej receptury i F9.
-10. Wycofaj aktualizację według README; poprzedni DLL powinien dać się przywrócić, bez zmian zapisu gry.
+10. Wycofaj aktualizację według README; poprzedni DLL powinien dać się przywrócić po zakończeniu kursów.
 
 11. W raporcie F9 sprawdź krótkie karty: nazwa stanowiska, problem, brakująca ilość (jeśli odczytana), jedna sugestia. Szczegóły/Zwiń pokazują lub ukrywają tabelę. Liczniki pozostają widoczne podczas przewijania.
 12. Sprawdź na kopii zapisu stanowisko węgla przy limicie F6: jeśli sonda zaobserwuje OK -> NotEnoughSpaceInMultiInventory i wyłącznie znane postfixy, oczekiwany Limit F6 zamiast czerwonej awarii; bez pomiaru tylko możliwy związek z F6. Sprawdź log ZombieEngineer start probe oraz ZombieEngineer start status. Porównaj zachowanie F6 przy włączonej i wyłączonej sondzie (restart).

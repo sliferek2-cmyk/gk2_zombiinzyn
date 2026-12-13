@@ -1,24 +1,38 @@
-# GK2 Zombie Engineer 0.1.3 alpha
+# GK2 Zombie Engineer 0.2.0 alpha
 
-Działający kod interfejsu F9 (Unity IMGUI) i analiza wymagań bieżącej receptury. Graveyard Keeper 2 / Windows / BepInEx 5 / HarmonyX. Build 1.013.6.4038afd58a (GK2 Fixes); SHA-256 Assembly-CSharp.dll: `7f8170ceee77ca3750aae1532a989f696742ecccb16491090dffb3f52099dfa4`.
+**F9 → Wybór inżyniera → Dostawy składników**. Wyznacz inżyniera i obsadź zwykłą lub małą stację dostawcy w strefie produkcji. Gdy w bieżącej recepturze brakuje składnika, wolny dostawca może go przynieść. Panel można zamknąć, a powiadomienia wyłączyć.
 
-## Aktualizacja z 0.1.2, 0.1.1 lub 0.1.0
+Graveyard Keeper 2 na Windows, BepInEx 5 i HarmonyX. Tylko gra jednoosobowa. Wymagany build `1.013.6.4038afd58a` (GK2 Fixes) z SHA-256 `Assembly-CSharp.dll` równym `7f8170ceee77ca3750aae1532a989f696742ecccb16491090dffb3f52099dfa4`.
+
+## Instalacja i aktualizacja z 0.1.0–0.1.3
 
 1. Zrób kopię zapisu, zamknij grę i GOG Galaxy.
 2. Rozpakuj nowy ZIP do folderu `mody` w katalogu gry. Uruchom **Zbuduj-i-zainstaluj.cmd z nowej paczki**.
 3. Instalator kompiluje lokalnie i dopiero po sukcesie aktualizuje `BepInEx/plugins/GK2.ZombieEngineer/GK2.ZombieEngineer.dll`. Dotychczasowy DLL archiwizuje poza BepInEx, w `GK2-Mod-Backups/ZombieEngineer` jako `.dll.bak`. Nie trzeba usuwać go ręcznie. Przy błędzie kompilacji stary DLL zostaje na miejscu. Bez pobierania zależności i bez podmiany plików gry.
-4. Wczytaj kopię zapisu jednoosobowego. F9 musi pokazywać **0.1.3 alpha**. Wybór inżyniera i konfiguracja pozostają bez zmian, jeśli ID nadal istnieje w rejestrze.
+4. Wczytaj kopię zapisu jednoosobowego. F9 musi pokazywać **0.2.0 alpha**. Wybór inżyniera i konfiguracja pozostają bez zmian, jeśli ID nadal istnieje w rejestrze.
 5. F9 → **Stanowiska / receptury**. Wyszukaj stanowisko, strefę, zombie lub nazwę składnika. Pod bieżącą recepturą jest tabela składników. Raport pokazuje także wykazane niedobory oraz ewentualne limity F6.
+
+## Kiedy dostawca ruszy w drogę
+
+Opcja `Deliveries = true` w sekcji `[Engineer]` jest domyślnie włączona. Dotyczy też aktualizacji z wcześniej wybranym inżynierem. Wyłącz ją w F9 albo w pliku `BepInEx/config/pl.gk2.zombieengineer.cfg`, jeśli chcesz korzystać tylko z raportu. Wyłączenie dostaw lub odwołanie inżyniera zatrzymuje nowe kursy. Rozpoczęte kursy mogą się zakończyć.
+
+- Gra najpierw szuka własnego zlecenia. Inżynier może zlecić kurs dostawcy (`Caretaker`) przy `zombie_supplier_station` lub `zombie_supplier_station_mini`, gdy stoi, czeka na pracę, nie ma zlecenia i niczego nie niesie. Nie zmienia zawodów ani obsady. Zombie bez przydziału (`Free`) i tragarze (`Porter`) nie dostają tych zleceń.
+- Liczy się jedna nierozpoczęta partia u zarejestrowanego pracownika. Dla zapotrzebowania na 5 sztuk i lokalnego zapasu 2 sztuk dostawca zabierze najwyżej 3. Kurs ograniczają też dostępne sztuki w jednym źródle, rozmiar stosu i miejsce w celu. Po dostawie mod ponownie sprawdza braki.
+- **Stanowisko** (`needItemsFromWgo`) otrzymuje składnik bezpośrednio do własnego inwentarza. Dostawca szuka zapasu w magazynach strefy, potem w dodatkowych źródłach opisanych poniżej.
+- **Strefa** (`needItems`) otrzymuje składnik do dostępnej wspólnej skrzyni. Kurs między dwiema skrzyniami już wliczonymi do zapasu strefy niczego by nie uzupełnił. Dlatego źródłem może być zwykła lokalna skrzynia spoza wspólnego zapasu z `OpenInMultiInventory=false` lub lokalny dostęp `_TOP` do rzeczywistego magazynu fabryki. Dostęp musi wskazywać ten sam inwentarz. Dostawca chodzi wyłącznie po własnej strefie.
+- Brak odpowiedniego źródła, pełny cel, filtry, niepewny odczyt, grupa wariantów lub osiągnięty limit produktu F6 mogą wstrzymać dostawę. Sam globalny zapas F6 nie wystarcza do wyznaczenia trasy. Mod nie pobiera przedmiotów z ekwipunku gracza ani z ziemi i nie przelicza paliwa.
+- Różni dostawcy mogą jednocześnie nieść różne składniki. Mod sprawdza istniejące zlecenia `DeliveryOrder`, aby nie dublować dostawy do tego samego celu i uwzględnić zarezerwowany towar. Nie widzi wszystkich innych rezerwacji gry. Przy pobieraniu i rozładunku ponownie sprawdza m.in. recepturę, braki oraz miejsce. W razie zmiany zostawia zwrot ładunku mechanizmom gry.
+- W F9 na dole widać stan dostaw i liczbę kursów. W raporcie pod zapotrzebowaniem pojawia się **W dostawie**. Kolumna **Brakuje** uwzględnia towar dopiero po dotarciu. Log zawiera wpisy `ZombieEngineer delivery: ready`, `assigned` i `delivered`. Gdy instalacja poprawek dostaw się nie powiedzie, podstawowy raport działa dalej.
 
 ## Interfejs
 
 - Nowe, nieprzezroczyste okno, złote obramowania, małe oryginalne ikony pikselowe, większa typografia, kolorowe statusy i podział raportu na dwie niezależnie przewijane kolumny. Jest to kod interaktywnych kontrolek, nie obrazek/makieta. Układ inspirowany zaakceptowaną makietą i F6, bez gwarancji zgodności piksel w piksel.
 - Przyciski −/+ zmieniają preferowaną skalę (`Panel.WindowScale`), z automatycznym ograniczeniem do ekranu. Pozostałe zakładki także otrzymały nowe tło, przyciski i karty.
-- Zachowano wyszukiwanie i wybór dowolnego zombie, odwołanie oraz powiadomienia podczas rozgrywki. Wybór jest funkcją dodatkową, nie zawodem silnika gry. Przy zamkniętym F9 nadal działa analiza, jeśli wybrano inżyniera i włączono powiadomienia.
+- Zachowano wyszukiwanie i wybór dowolnego zombie, odwołanie oraz powiadomienia podczas rozgrywki. Wybór jest funkcją dodatkową, nie zawodem silnika gry. Przy zamkniętym F9 analiza działa, jeśli wybrano inżyniera i włączono dostawy lub powiadomienia.
 
 ## Receptury i surowce
 
-Na podstawie kodu `LocalCoal.cs` w Smart Stock odczytywane są `CraftElementBase.Def`, `CraftDefBase.needItems`, `needItemsFromWgo`, `NeedItemData.id`, `IsGroup`, `count`. Ilość jednej partii pochodzi z pola liczbowego lub `LazyExpression.EvaluateInt` (kontekst WgoData, jeżeli dostępny, albo metoda bezargumentowa). Nie wywołujemy startu/kończenia receptury ani metod sprawdzających start podlegających patchom innych modów. Nie ustawiamy ręcznie żadnych ilości. Odczyt ilości dla receptur innych niż zweryfikowany wcześniej przykład węgla wymaga testu w grze, zwłaszcza dla wyrażeń zależnych od kontekstu.
+Na podstawie kodu `LocalCoal.cs` w Smart Stock odczytywane są `CraftElementBase.Def`, `CraftDefBase.needItems`, `needItemsFromWgo`, `NeedItemData.id`, `IsGroup`, `count`. Ilość jednej partii pochodzi z pola liczbowego lub `LazyExpression.EvaluateInt` (kontekst WgoData, jeżeli dostępny, albo metoda bezargumentowa). Nie wywołujemy startu/kończenia receptury ani metod sprawdzających start podlegających patchom innych modów. Ilości do dostarczenia wynikają z receptury i pomiaru zapasu. Odczyt ilości dla receptur innych niż zweryfikowany wcześniej przykład węgla wymaga testu w grze, zwłaszcza dla wyrażeń zależnych od kontekstu.
 
 | Kolumna | Znaczenie |
 | --- | --- |
@@ -30,21 +44,23 @@ Na podstawie kodu `LocalCoal.cs` w Smart Stock odczytywane są `CraftElementBase
 
 `—` oznacza brak pomiaru lub nie dotyczy, nigdy domyślne zero. Gdy obie listy wymagań istnieją i są puste, wyświetlany jest brak składników w tych listach; nie dowodzi to braku wszystkich innych wymagań (np. paliwa, energii, narzędzia). Jeżeli nie odczytano bieżącej receptury, nie oznacza to receptury bez surowców. Grupy / alternatywne warianty mogą mieć odczytaną wymaganą ilość, ale bez potwierdzonej semantyki nie sumujemy zapasu jakości ani nie pokazujemy fikcyjnego niedoboru. Brak lub błąd odczytu inwentarza daje —. Niedobory są osobno dla stanowiska/partii, nie są sumowane do wspólnego zapotrzebowania z powodu rezerwacji i współdzielonych zapasów. Możliwy związek z osiągniętym limitem F6 nie jest dowodem przyczyny postoju. Liczby z cache F6 mogą być starsze od lokalnego pomiaru.
 
-Domyślnie odświeżanie co 2 s, inwentarze stref współdzielą jeden tymczasowy odczyt na cykl; nie przeglądamy wszystkich obiektów świata. Analiza odbywa się na głównym wątku. Wydajność na 67+ zombie wymaga pomiaru w grze; można zwiększyć `Analysis.RefreshSeconds` do 10 s. Statusy nieustalone pozostają nieustalone. Dodano ograniczone wpisy diagnostyczne `ZombieEngineer activity` i `ZombieEngineer materials`.
+Raport odświeża się domyślnie co 2 s. Stanowiska strefy współdzielą jeden tymczasowy odczyt na cykl. Dostawy dodatkowo sprawdzają bieżący stan, a skrzynie i dostępy wyszukują przez indeks definicji gry. Analiza odbywa się na głównym wątku. Wydajność na 67+ zombie wymaga pomiaru w grze; można zwiększyć `Analysis.RefreshSeconds` do 10 s. Statusy nieustalone pozostają nieustalone. Dodano ograniczone wpisy diagnostyczne `ZombieEngineer activity` i `ZombieEngineer materials`.
 
 ## Bezpieczeństwo i ograniczenia
 
-Opcjonalna pasywna sonda Harmony startu receptury (bez modyfikacji argumentów ani wyniku), bez zmian kolejek, przydziałów, ekwipunku, limitów lub save; tylko odczyt danych i konfiguracja samego moda. Wyłącznie single player. Nie ma jeszcze nowej profesji/biura inżyniera, analizy całego katalogu receptur, produkcji wielopartiowej, wszystkich paliw i rezerwacji czy automatycznych zmian produkcji. Nie zmieniono innych modów ani repozytoriów. Konfiguracja pozostaje w `BepInEx/config/pl.gk2.zombieengineer.cfg` (m.in. `Engineer.SelectedId`, `Engineer.Notifications`, `Analysis.RefreshSeconds`, `Panel.WindowScale`).
+Sonda startu receptury jest opcjonalna i tylko obserwuje wyniki. Dostawy działają od niej niezależnie. Podobnie jak [Smart Stock](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalStock.cs), mod używa zleceń gry, jej ruchu i czasu pobierania. Przy rozładunku przekazuje rzeczywisty niesiony stos do `Inventory.AddItemToInventory`. Smart Stock nie jest wymagany. Zlecenia inżyniera mają własne oznaczenie i są oferowane po zwykłych zadaniach gry, przed uzupełnianiem zapasów Smart Stock. Mod nie uruchamia produkcji i nie zmienia kolejki ani ustawień F6.
 
-Wycofanie aktualizacji: zamknij grę; przenieś DLL 0.1.3 poza BepInEx, a następnie skopiuj wybraną kopię `.dll.bak` z `GK2-Mod-Backups/ZombieEngineer` pod nazwą `GK2.ZombieEngineer.dll` do kanonicznego folderu pluginu. Nie zostawiaj obu wersji w BepInEx.
+**Gra może zapisać zlecenie dostawy.** Plan kursu pozostaje w pamięci bieżącego świata. Po wczytaniu kurs bez planu podlega przerwaniu lub zwrotowi przez grę. Sprawdź to na kopii zapisu przed użyciem w głównej rozgrywce.
+
+Aby wycofać aktualizację, wyłącz **Dostawy składników**, pozwól zakończyć kursy, zapisz grę i zamknij ją. Przenieś DLL 0.2.0 poza BepInEx. Przywróć kopię `.dll.bak` z `GK2-Mod-Backups/ZombieEngineer` pod nazwą `GK2.ZombieEngineer.dll` w folderze pluginu. Nie zostawiaj obu wersji w BepInEx. Zachowaj kopię zapisu sprzed aktualizacji.
 
 ## Status testów
 
-Log użytkownika z 0.1.2 potwierdza uruchomienie, wybór inżyniera, odczyt 16-19 receptur i powiadomienia. 0.1.3: kontrola statyczna kodu i struktury ZIP; nie skompilowano z bibliotekami gry ani nie uruchomiono w Unity. Wymaga kompilacji i testów na kopii zapisu Windows (patrz TESTY.md). W razie problemu prześlij `Install.log`, `BepInEx/LogOutput.log` oraz zrzut zakładki Stanowiska / receptury dla konkretnej receptury.
+Kod 0.2.0 skompilowano w trybie C# 5 z bibliotekami BepInEx 5.4.23.3 i HarmonyX oraz zastępczymi typami gry i Unity. Testy obejmują symulację dostaw i osobne uruchomienie prawdziwych poprawek HarmonyX na tych obiektach. Kompilacja z oryginalnym `Assembly-CSharp.dll`, instalacja na Windows, ruch, zwroty, zapis i współpraca z innymi modami wymagają sprawdzenia w grze. Zobacz [TESTY.md](TESTY.md). W razie problemu prześlij `Install.log`, `BepInEx/LogOutput.log` i zrzut F9 dla konkretnej receptury.
 
-Źródła techniczne: [Smart Stock / LocalCoal.cs](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalCoal.cs), [Smart Stock / LocalLogs.cs](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalLogs.cs), [Global Stock Manager](https://github.com/sliferek2-cmyk/gk2_Global-Stock-Manager/blob/main/src/GlobalStockManager.cs), [Gildia Zombiaków](https://github.com/sliferek2-cmyk/gk2_GK2-Mod-Manager/blob/main/src/ZombieGuild.cs). Wersja bazowa: poprzednia paczka Zombie Engineer 0.1.2.
+Źródła techniczne: [Smart Stock / LocalCoal.cs](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalCoal.cs), [Smart Stock / LocalLogs.cs](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalLogs.cs), [Global Stock Manager](https://github.com/sliferek2-cmyk/gk2_Global-Stock-Manager/blob/main/src/GlobalStockManager.cs), [Gildia Zombiaków](https://github.com/sliferek2-cmyk/gk2_GK2-Mod-Manager/blob/main/src/ZombieGuild.cs). Podstawą dostaw jest Zombie Engineer 0.1.3.
 
-## Nowości 0.1.3
+## Raport i sonda z wersji 0.1.3
 
 - Raport: krótka nazwa problemu, braki ilościowe, jedna czynność do wykonania. Przycisk Szczegóły rozwija dowody, dane pracownika i pełną tabelę. Powiadomienia także skrócone. Liczniki załogi widoczne nad przewijanymi kolumnami.
 - Rozpoznanie stanów na podstawie LogOutput(10).log: CanNotPutItemToInventory, WaitingForStorage, WaitingOtherCaretakersOnInventory, OnStation, WaitingForWgoDeath i wybrane operacje; rola Free oznaczona osobno. OnStation/Free nie są dowodem bezczynności. Dalsza diagnostyka: ZombieEngineer unknown schema. Nie zakładamy, że wszyscy nierozpoznani zostaną poprawnie sklasyfikowani.
