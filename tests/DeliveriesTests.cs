@@ -32,7 +32,7 @@ namespace GK2.ZombieEngineer
                 GameBalance.Me.wgoDefs.Add(store.Definition);
                 return store;
             }
-            ZombieWgoData Register(WgoData station,string role)
+            public ZombieWgoData Register(WgoData station,string role)
             {
                 var z=new ZombieWgoData {AttachedWgoData=station,WorldZoneData=zone,ZombieType=role};
                 WorldData.Objects.Add(z);
@@ -66,6 +66,7 @@ namespace GK2.ZombieEngineer
                 p.ready=true; p.mainThread=Thread.CurrentThread.ManagedThreadId;
                 p.interval=new ConfigEntry<float>{Value=2};
                 p.notifications=new ConfigEntry<bool>{Value=false};
+                p.porterDeliveries=new ConfigEntry<bool>{Value=true};
                 p.deliveries=new ConfigEntry<bool>{Value=true}; p.modEnabled=new ConfigEntry<bool>{Value=true};
                 p.engineerId=crafter.UniqueId.Id;
                 p.InstallDeliveries(Assembly.GetExecutingAssembly());
@@ -222,6 +223,7 @@ namespace GK2.ZombieEngineer
             f=new Fixture(); f.Dispatch(); f.courier.CaretakerTryStopOrderExecution();
             f.p.Refresh(f.p.world); AfterFindOrder(f.second);
             Check(f.zone.Orders.Count==1 && f.second.started && f.p.trips.Count==1,"replace abandoned reservation");
+            RunPorterTests();
             Check(BepInEx.Log.Warnings.Count==0,String.Join("\n",BepInEx.Log.Warnings.ToArray()));
             f=new Fixture(); f.courier.fail=true; f.Dispatch();
             Check(f.zone.Orders.Count==0 && !f.courier.HasCaretakerExecutingOrder && f.p.trips.Count==0,"rollback failed start");
@@ -261,6 +263,7 @@ namespace GK2.ZombieEngineer
             z.CaretakerTryGetNewOrder();
             Check(!restockSawOrder,"other postfix remains installed");
             stock.UnpatchSelf();
+            RunPatchedPorter();
             Console.WriteLine("OK HarmonyX: "+checks+" checks");
         }
 #endif

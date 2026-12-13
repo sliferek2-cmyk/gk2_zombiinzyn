@@ -1,22 +1,36 @@
-# GK2 Zombie Engineer 0.2.0 alpha
+# GK2 Zombie Engineer 0.3.0 alpha
 
-**F9 → Wybór inżyniera → Dostawy składników**. Wyznacz inżyniera i obsadź zwykłą lub małą stację dostawcy w strefie produkcji. Gdy w bieżącej recepturze brakuje składnika, wolny dostawca może go przynieść. Panel można zamknąć, a powiadomienia wyłączyć.
+**F9 → Wybór inżyniera**. Wyznacz inżyniera i włącz **Dostawy składników** oraz **Tragarze między strefami**. Obie opcje są domyślnie aktywne. Obsadzony dostawca uzupełnia braki lokalnie. Tragarz ze stacji na tej samej mapie może dostarczyć składniki z innej strefy. Panel można zamknąć i wyłączyć powiadomienia.
 
 Graveyard Keeper 2 na Windows, BepInEx 5 i HarmonyX. Tylko gra jednoosobowa. Wymagany build `1.013.6.4038afd58a` (GK2 Fixes) z SHA-256 `Assembly-CSharp.dll` równym `7f8170ceee77ca3750aae1532a989f696742ecccb16491090dffb3f52099dfa4`.
 
-## Instalacja i aktualizacja z 0.1.0–0.1.3
+## Instalacja i aktualizacja z 0.1.0–0.1.3 oraz 0.2.0
+
+W GK2 Mod Managerze 0.3.3 zamknij grę i GOG Galaxy, zrób kopię zapisu i wybierz **Live Sync • GitHub → Zombie Engineer F9 (alpha) → Aktualizuj wybrany mod**. Manager zachowuje konfigurację i archiwizuje DLL w `mody/_kopie_pluginow/`.
+
+### Instalacja ręczna
 
 1. Zrób kopię zapisu, zamknij grę i GOG Galaxy.
 2. Rozpakuj nowy ZIP do folderu `mody` w katalogu gry. Uruchom **Zbuduj-i-zainstaluj.cmd z nowej paczki**.
 3. Instalator kompiluje lokalnie i dopiero po sukcesie aktualizuje `BepInEx/plugins/GK2.ZombieEngineer/GK2.ZombieEngineer.dll`. Dotychczasowy DLL archiwizuje poza BepInEx, w `GK2-Mod-Backups/ZombieEngineer` jako `.dll.bak`. Nie trzeba usuwać go ręcznie. Przy błędzie kompilacji stary DLL zostaje na miejscu. Bez pobierania zależności i bez podmiany plików gry.
-4. Wczytaj kopię zapisu jednoosobowego. F9 musi pokazywać **0.2.0 alpha**. Wybór inżyniera i konfiguracja pozostają bez zmian, jeśli ID nadal istnieje w rejestrze.
+4. Wczytaj kopię zapisu jednoosobowego. F9 musi pokazywać **0.3.0 alpha**. Wybór inżyniera i konfiguracja pozostają bez zmian, jeśli ID nadal istnieje w rejestrze.
 5. F9 → **Stanowiska / receptury**. Wyszukaj stanowisko, strefę, zombie lub nazwę składnika. Pod bieżącą recepturą jest tabela składników. Raport pokazuje także wykazane niedobory oraz ewentualne limity F6.
 
-## Kiedy dostawca ruszy w drogę
+## Tragarze między strefami
+
+**Przykład z winnicy**. Prasa w Piwnicy winnicy potrzebuje 6 winogron, a wspólne skrzynie w piwnicy mają 4. Jeśli w skrzyni przy farmie są przynajmniej 2 wolne winogrona, tragarz może zabrać 2 do plecaka. W F9 przy prasie zobaczysz imię lub ID tragarza, ilość i kierunek **Winnica → Piwnica winnicy**. Zapas w piwnicy rośnie po udanej dostawie. Prasa może go od razu zużyć.
+
+- Dodatkowy kurs wymaga opcji `PorterDeliveries = true` i `Deliveries = true` w sekcji `[Engineer]`. Gra najpierw sprawdza własne zamówienia. Tragarz musi czekać przy czynnej stacji, z pustym plecakiem i bez rozpoczętej trasy. Stacja `porter_station_conveyor_storage` pozostaje przy zamówieniach miasta.
+- Mod daje pierwszeństwo dostawom lokalnym. Potem szuka zwykłych skrzyń na tej samej mapie. Dla piwnicy najpierw sprawdza winnicę. Uwzględnia m.in. lokalne receptury, zlecenia dostaw, ładunki tragarzy i wolne miejsce. Pomija duże przedmioty, niejednoznaczne grupy jakości, skrzynie z aliasem i nieaktywne magazyny.
+- Pierwszeństwo ma tragarz ze strefy źródłowej. Jeśli go brak, może ruszyć wolny tragarz z innej stacji na tej samej mapie. Mod przypisuje skrzynię źródłową i cel tylko dla tego kursu. Załadunek odbywa się przy starcie, a rozładunek na końcu zwykłej trasy stacji (`GDGraph`). Na ekranie zombie idzie trasą swojej stacji. Nie musi fizycznie schodzić do piwnicy ani podchodzić do skrzyni przy farmie.
+- Jeśli po drodze zmienisz recepturę lub uzupełnisz zapas, tragarz spróbuje oddać nadwyżkę do źródła po powrocie. Przy utracie źródła albo braku miejsca reszta zostaje w plecaku i może trafić na zwykłą trasę gry. Nieudana trasa wstrzymuje kolejną próbę tego tragarza na 30 s. W logu szukaj `ZombieEngineer porter`.
+- Plan kursu tragarza istnieje tylko w pamięci. Przy przygotowaniu zapisu mod próbuje zakończyć swoje kursy i zwrócić niedostarczony ładunek. Przed aktualizacją lub odinstalowaniem wyłącz dostawy i poczekaj, aż liczba kursów spadnie do zera.
+
+## Dostawcy lokalni
 
 Opcja `Deliveries = true` w sekcji `[Engineer]` jest domyślnie włączona. Dotyczy też aktualizacji z wcześniej wybranym inżynierem. Wyłącz ją w F9 albo w pliku `BepInEx/config/pl.gk2.zombieengineer.cfg`, jeśli chcesz korzystać tylko z raportu. Wyłączenie dostaw lub odwołanie inżyniera zatrzymuje nowe kursy. Rozpoczęte kursy mogą się zakończyć.
 
-- Gra najpierw szuka własnego zlecenia. Inżynier może zlecić kurs dostawcy (`Caretaker`) przy `zombie_supplier_station` lub `zombie_supplier_station_mini`, gdy stoi, czeka na pracę, nie ma zlecenia i niczego nie niesie. Nie zmienia zawodów ani obsady. Zombie bez przydziału (`Free`) i tragarze (`Porter`) nie dostają tych zleceń.
+- Gra najpierw szuka własnego zlecenia. Inżynier może zlecić kurs dostawcy (`Caretaker`) przy `zombie_supplier_station` lub `zombie_supplier_station_mini`, gdy stoi, czeka na pracę, nie ma zlecenia i niczego nie niesie. Nie zmienia zawodów ani obsady. Zombie bez przydziału (`Free`) nie otrzymują zleceń. Tragarze wykonują osobne kursy opisane wyżej.
 - Liczy się jedna nierozpoczęta partia u zarejestrowanego pracownika. Dla zapotrzebowania na 5 sztuk i lokalnego zapasu 2 sztuk dostawca zabierze najwyżej 3. Kurs ograniczają też dostępne sztuki w jednym źródle, rozmiar stosu i miejsce w celu. Po dostawie mod ponownie sprawdza braki.
 - **Stanowisko** (`needItemsFromWgo`) otrzymuje składnik bezpośrednio do własnego inwentarza. Dostawca szuka zapasu w magazynach strefy, potem w dodatkowych źródłach opisanych poniżej.
 - **Strefa** (`needItems`) otrzymuje składnik do dostępnej wspólnej skrzyni. Kurs między dwiema skrzyniami już wliczonymi do zapasu strefy niczego by nie uzupełnił. Dlatego źródłem może być zwykła lokalna skrzynia spoza wspólnego zapasu z `OpenInMultiInventory=false` lub lokalny dostęp `_TOP` do rzeczywistego magazynu fabryki. Dostęp musi wskazywać ten sam inwentarz. Dostawca chodzi wyłącznie po własnej strefie.
@@ -50,13 +64,13 @@ Raport odświeża się domyślnie co 2 s. Stanowiska strefy współdzielą jeden
 
 Sonda startu receptury jest opcjonalna i tylko obserwuje wyniki. Dostawy działają od niej niezależnie. Podobnie jak [Smart Stock](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalStock.cs), mod używa zleceń gry, jej ruchu i czasu pobierania. Przy rozładunku przekazuje rzeczywisty niesiony stos do `Inventory.AddItemToInventory`. Smart Stock nie jest wymagany. Zlecenia inżyniera mają własne oznaczenie i są oferowane po zwykłych zadaniach gry, przed uzupełnianiem zapasów Smart Stock. Mod nie uruchamia produkcji i nie zmienia kolejki ani ustawień F6.
 
-**Gra może zapisać zlecenie dostawy.** Plan kursu pozostaje w pamięci bieżącego świata. Po wczytaniu kurs bez planu podlega przerwaniu lub zwrotowi przez grę. Sprawdź to na kopii zapisu przed użyciem w głównej rozgrywce.
+**Gra może zapisać lokalne zlecenie dostawcy.** Plan kursu pozostaje w pamięci bieżącego świata. Po wczytaniu kurs bez planu podlega przerwaniu lub zwrotowi przez grę. Sprawdź to na kopii zapisu przed użyciem w głównej rozgrywce.
 
-Aby wycofać aktualizację, wyłącz **Dostawy składników**, pozwól zakończyć kursy, zapisz grę i zamknij ją. Przenieś DLL 0.2.0 poza BepInEx. Przywróć kopię `.dll.bak` z `GK2-Mod-Backups/ZombieEngineer` pod nazwą `GK2.ZombieEngineer.dll` w folderze pluginu. Nie zostawiaj obu wersji w BepInEx. Zachowaj kopię zapisu sprzed aktualizacji.
+Aby wycofać aktualizację, wyłącz **Dostawy składników**, pozwól zakończyć kursy, zapisz grę i zamknij ją. Przenieś DLL 0.3.0 poza BepInEx. Przywróć kopię `.dll.bak` z `GK2-Mod-Backups/ZombieEngineer` pod nazwą `GK2.ZombieEngineer.dll` w folderze pluginu. Nie zostawiaj obu wersji w BepInEx. Zachowaj kopię zapisu sprzed aktualizacji.
 
 ## Status testów
 
-Kod 0.2.0 skompilowano w trybie C# 5 z bibliotekami BepInEx 5.4.23.3 i HarmonyX oraz zastępczymi typami gry i Unity. Testy obejmują symulację dostaw i osobne uruchomienie prawdziwych poprawek HarmonyX na tych obiektach. Kompilacja z oryginalnym `Assembly-CSharp.dll`, instalacja na Windows, ruch, zwroty, zapis i współpraca z innymi modami wymagają sprawdzenia w grze. Zobacz [TESTY.md](TESTY.md). W razie problemu prześlij `Install.log`, `BepInEx/LogOutput.log` i zrzut F9 dla konkretnej receptury.
+Kod 0.3.0 skompilowano w trybie C# 5 z oryginalnym `Assembly-CSharp.dll` zgodnym z SHA powyżej, BepInEx 5.4.23.3, HarmonyX oraz zastępczymi typami Unity i LazyBearTechnology. Testy obejmują symulację dostaw i osobne uruchomienie prawdziwych poprawek HarmonyX na tych obiektach. Instalacja na Windows, ruch, zwroty, zapis i współpraca z innymi modami wymagają sprawdzenia w grze. Zobacz [TESTY.md](TESTY.md). W razie problemu prześlij `Install.log`, `BepInEx/LogOutput.log` i zrzut F9 dla konkretnej receptury.
 
 Źródła techniczne: [Smart Stock / LocalCoal.cs](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalCoal.cs), [Smart Stock / LocalLogs.cs](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalLogs.cs), [Global Stock Manager](https://github.com/sliferek2-cmyk/gk2_Global-Stock-Manager/blob/main/src/GlobalStockManager.cs), [Gildia Zombiaków](https://github.com/sliferek2-cmyk/gk2_GK2-Mod-Manager/blob/main/src/ZombieGuild.cs). Podstawą dostaw jest Zombie Engineer 0.1.3.
 

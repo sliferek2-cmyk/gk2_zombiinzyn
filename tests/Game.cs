@@ -3,13 +3,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using UnityEngine;
 
 public class SGuid {
     public string Id;
     public SGuid(string id) { Id=id; }
     public bool IsEmpty {get{return String.IsNullOrEmpty(Id);}}
 }
-public class ItemDef { public string id="grain"; public int stackCount=20; }
+public class ItemDef { public string id="grain"; public int stackCount=20; public string itemSize="Small"; }
 public class ItemFilter { public bool allowed; public bool Contains(ItemDef d) {return allowed;} }
 public class Item {
     public string id;
@@ -24,8 +25,21 @@ public class Item {
 }
 public class Inventory {
     public Item Data=new Item("root",1);
+    public int accept=Int32.MaxValue;
+    public List<Item> RemoveItemById(string id,int count,Item ignored,Item bag,bool flag) {
+        var result=new List<Item>();
+        foreach(var i in Data.Inventory.Where(x=>x.id==id && x.Count>0)) {
+            int n=Math.Min(count,i.Count);
+            result.Add(new Item(id,n));
+            i.Count-=n;
+            Data.room+=n;
+            count-=n;
+            if(count==0) break;
+        }
+        return result;
+    }
     public bool AddItemToInventory(Item item,Item other,bool flag) {
-        int n=Math.Min(Data.room,item.Count);
+        int n=Math.Min(accept,Math.Min(Data.room,item.Count));
         Data.Inventory.Add(new Item(item.id,n));
         item.Count-=n;
         Data.room-=n;
@@ -40,6 +54,12 @@ public class WGODef {
 public class WgoData {
     public SGuid UniqueId=new SGuid(Guid.NewGuid().ToString());
     public string id;
+    public string WorldId="RuinedTemple",anim;
+    public Vector3 Position;
+    public int atStation=1,movingToTarget;
+    public int GetGameResInt(string key) {return key=="is_staying_at_porter_station" ? atStation : movingToTarget;}
+    public void SetGameRes(string key,int value) {if(key=="is_staying_at_porter_station") atStation=value; else movingToTarget=value;}
+    public void SetTriggerToAnimator(string key) {anim=key;}
     public bool IsHidden,isTempObject;
     public WorldZoneData WorldZoneData;
     public Inventory Inventory=new Inventory();
@@ -64,11 +84,45 @@ public class CraftComponent {
     public bool IsStarted,IsPreFinishHeld,IsFinishDelayed,paused;
     public bool IsWorkPausedByMove() {return paused;}
 }
-public class Movement { public bool IsMoving; }
+public enum MovementType { Direct, GDGraph }
+public class MovementComponent {
+    public enum DestinationType { Position }
+    public enum StartPathResult { Started, FailedToFindPath }
+    public enum Status { None, PathBuilding, Moving }
+    public Status status;
+    public Vector3 goal;
+    public uint pathRequestId;
+    public string Completion;
+    public bool IsMoving,fail;
+    public void ForceStop() {status=Status.None; Completion="Canceled"; IsMoving=false;}
+    public StartPathResult StartPath(Vector3 pos,string from,string to,MovementType type,float speed,string ev,Action action,
+        object seeker,DestinationType dest,bool teleport) {
+        if(teleport || type!=MovementType.GDGraph || from!=to || IsMoving) throw new Exception("Invalid path");
+        if(fail) return StartPathResult.FailedToFindPath;
+        pathRequestId++; goal=pos; status=Status.PathBuilding; Completion="None";
+        return StartPathResult.Started;
+    }
+}
+public class GDPointData { public Vector3 Position; public string GameSceneDataId="RuinedTemple"; }
+public class GdPointsData {
+    public GDPointData GetGDPointDataById(string id) {return new GDPointData {Position=new Vector3(id=="start"?3:25,0,0)};}
+}
+public class WorldZoneDef { public string porterStartPoint="start", porterEndPoint="end"; }
+public class PorterStationDef {
+    public string id="porter_station_vineyard";
+    public string targetWorldZone="vineyard_basement";
+    public List<string> customTargets=new List<string>();
+}
 public enum CaretakerState { OnStation, WaitingOtherCaretakersOnInventory, PickingUpOrderItemFromInventory }
 public class ZombieWgoData : WgoData {
     public string ZombieType="Caretaker";
-    public Movement MovementComponent=new Movement();
+    public MovementComponent MovementComponent=new MovementComponent();
+    public Inventory porterInventory=new Inventory();
+    public int checks,arrivals;
+    public bool nativeTrip,backpack;
+    public bool PorterCheckDeliveryStart() {checks++;return nativeTrip;}
+    public void PorterOnPathComplete(MovementComponent m) {arrivals++;}
+    public void SyncPorterBackpackLayer() {backpack=atStation==0;}
     public WgoData AttachedWgoData;
     public Item CaretakerPortableItem;
     public SGuid caretakerExecutingOrder, caretakerCurrentTargetUniqueId;
@@ -111,6 +165,8 @@ public class DeliveryOrder : OrderBase {
 }
 public class WorldZoneData {
     public string id="yard";
+    public bool IsActive=true,IsContainer=true;
+    public WorldZoneDef Definition=new WorldZoneDef();
     public List<OrderBase> Orders=new List<OrderBase>();
     public List<WgoData> MultiInventoryWgoDatas=new List<WgoData>();
     public OrderBase native;
@@ -123,12 +179,20 @@ public class ZombieSystemData {
     public ZombieWgoData GetZombie(SGuid id) {return WorldData.Objects.OfType<ZombieWgoData>().FirstOrDefault(z=>z.UniqueId==id);}
 }
 public class WorldData {
+    public GdPointsData gdPointsData=new GdPointsData();
     public static List<WgoData> Objects=new List<WgoData>();
     public List<WgoData> GetWgoDataList(string id) {return Objects.Where(o=>o.id==id).ToList();}
     public WgoData GetWgoData(SGuid id) {return Objects.FirstOrDefault(o=>o.UniqueId==id);}
     public WgoData GetWgoData(string id) {return Objects.FirstOrDefault(o=>o.id==id);}
 }
+public class SaveSlotData {}
+public class GameSave {
+    public WorldData WorldData;
+    public bool saved;
+    public void PrepareToSave(SaveSlotData slot) {saved=true;}
+}
 public class GameBalance {
+    public List<PorterStationDef> porterStationDefs=new List<PorterStationDef>{new PorterStationDef()};
     public static GameBalance Me;
     public List<ItemDef> itemDefs=new List<ItemDef>{new ItemDef()};
     public List<WGODef> wgoDefs=new List<WGODef>();

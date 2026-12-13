@@ -75,7 +75,12 @@ namespace UnityEngine {
         public void Apply(bool a,bool b) {}
     }
     public struct Vector2 { public static Vector2 zero; }
-    public class Vector3 { public Vector3(float x,float y,float z) {} }
+    public struct Vector3 {
+        public float x,y,z;
+        public Vector3(float x,float y,float z) {this.x=x;this.y=y;this.z=z;}
+        public static Vector3 operator -(Vector3 a,Vector3 b) {return new Vector3(a.x-b.x,a.y-b.y,a.z-b.z);}
+        public float sqrMagnitude {get{return x*x+y*y+z*z;}}
+    }
     public class Quaternion { public static Quaternion identity; }
     public class Matrix4x4 { public static Matrix4x4 TRS(params object[] o) {return null;} }
     public static class Screen { public static int width,height; }

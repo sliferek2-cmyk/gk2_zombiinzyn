@@ -44,23 +44,25 @@ namespace GK2.ZombieEngineer
         {
             if (!ReferenceEquals(dispatcher,this)) return "Dostawy niedostępne. Sprawdź LogOutput.log. Raport działa niezależnie.";
             string status = !deliveries.Value ? "wyłączone" : !DispatchEnabled ? "wymagają wyznaczonego inżyniera" : "włączone";
-            return "Dostawy składników: "+status+"  •  Kursy w toku: "+trips.Count+"  •  Pierwszeństwo mają zwykłe zlecenia gry.";
+            string porters = !porterReady ? "niedostępni (sprawdź log)" : !porterDeliveries.Value ? "wyłączeni" : "kursy w toku: "+porterRuns.Count;
+            return "Dostawy składników: "+status+"  •  Kursy lokalne: "+trips.Count+"  •  Tragarze: "+porters;
         }
         string DeliveryFor(Worker w)
         {
             var lines = trips.Values.Where(t=>t.Producer.Id==w.Id && ReferenceEquals(t.Producer.Element,w.Element))
-                .Select(t=>ItemName(t.ItemId)+" × "+t.Count).ToArray();
+                .Select(t=>ItemName(t.ItemId)+" × "+t.Count).Concat(PorterLines(w)).ToArray();
             return lines.Length==0 ? "" : "W dostawie: "+String.Join(", ",lines);
         }
         void ResetDeliveries()
         {
-            extraStores=null; scannedZones.Clear(); trips.Clear();
+            extraStores=null; scannedZones.Clear(); trips.Clear(); ResetPorters();
         }
         void RefreshDeliveries()
         {
             extraStores=null; scannedZones.Clear();
             foreach(var pair in trips.ToArray())
                 if (ObjectId(Safe(pair.Value.Courier,"CaretakerExecutingOrder"))!=pair.Key) trips.Remove(pair.Key);
+            RefreshPorters();
         }
 
         static MethodInfo Method(Type type, string name, Type result, params Type[] args)
@@ -128,6 +130,7 @@ namespace GK2.ZombieEngineer
                 Hook(Method(zombieType,"CaretakerTryStopOrderExecution",typeof(void)),"BeforeStop","AfterStop");
                 Hook(Method(zombieType,"CaretakerTryGetNewOrder",typeof(void)),null,"AfterFindOrder");
                 dispatcher=this;
+                InstallPorters(game);
                 Logger.LogInfo("ZombieEngineer delivery: ready, enabled="+deliveries.Value);
             } catch(Exception ex) {
                 RemoveDeliveries();
@@ -137,6 +140,7 @@ namespace GK2.ZombieEngineer
         void RemoveDeliveries()
         {
             if(ReferenceEquals(dispatcher,this)) dispatcher=null;
+            RemovePorters();
             ResetDeliveries();
             try { if(deliveryHarmony!=null) deliveryHarmony.UnpatchSelf(); }
             catch(Exception ex) { Warn("delivery unpatch",ex); }
@@ -293,19 +297,23 @@ namespace GK2.ZombieEngineer
             return (int)Math.Max(0L,have-reserved);
         }
 
+        static bool EligibleProducer(Worker w)
+        {
+            return w.RecipeComplete && w.Element!=null && !w.F6StartBlock && w.Status!=State.Moving
+                && w.Status!=State.Waiting && w.Native!="WaitingForOutput" && w.Native!="CanNotPutItemToInventory"
+                && w.Native!="Paused" && w.Native!="FailedToFindPath" && w.StartStatus!="NotEnoughSpaceInMultiInventory";
+        }
         Trip Plan(object z,object zone)
         {
             var shared=Read(zone,"MultiInventoryWgoDatas") as IEnumerable;
             if(shared==null) return null;
             foreach(Worker w in workers) {
-                if(!w.RecipeComplete || w.Element==null || w.F6StartBlock || w.Status==State.Moving
-                    || w.Status==State.Waiting || w.Native=="WaitingForOutput" || w.Native=="CanNotPutItemToInventory"
-                    || w.Native=="Paused" || w.Native=="FailedToFindPath" || w.StartStatus=="NotEnoughSpaceInMultiInventory"
-                    || !ReferenceEquals(Read(w.StationObject,"WorldZoneData"),zone)) continue;
+                if(!EligibleProducer(w) || !ReferenceEquals(Read(w.StationObject,"WorldZoneData"),zone)) continue;
                 foreach(Ingredient i in Shortages(w)) {
                     object def;
                     if(!itemDefs.TryGetValue(i.Id,out def)) continue;
                     var t=new Trip {Producer=w,Zone=zone,Courier=z,ItemId=i.Id,Definition=def,ToStation=i.FromStation};
+                    if(PorterIncoming(t)) continue;
                     long missing=Math.Min(LiveMissing(t),(int)Read(def,"stackCount"));
                     if(missing<=0) continue;
                     IEnumerable<object> targets=t.ToStation ? new[]{w.Craftable} : shared.Cast<object>();

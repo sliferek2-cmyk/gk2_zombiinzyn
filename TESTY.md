@@ -1,8 +1,8 @@
-# Testy Zombie Engineer 0.2.0 alpha
+# Testy Zombie Engineer 0.3.0 alpha
 
 ## Automatyczne sprawdzenia poza grą
 
-W katalogu repozytorium z kompilatorem Mono można przetestować oba pliki produkcyjne na modelu gry, Unity i BepInEx. Instalator pomija katalog `tests`.
+W katalogu repozytorium z kompilatorem Mono można przetestować trzy pliki produkcyjne na modelu gry, Unity i BepInEx. Instalator pomija katalog `tests`.
 
 ```sh
 mcs -langversion:5 -warnaserror -out:/tmp/EngineerTests.exe src/*.cs tests/*.cs
@@ -18,7 +18,17 @@ MONO_PATH="$CORE" mono --optimize=-inline /tmp/EngineerHooks.exe
 
 Testy obejmują podział dostaw na stanowisko i strefę, ładunek, priorytet gry, ograniczenia ilościowe, rezerwacje, dostęp fabryczny, aktualność receptury, zmianę świata, obsługę błędu startu i usuwanie zleceń. Symulacja nie odtwarza rzeczywistej nawigacji, zachowania zapisu ani zwrotów gry.
 
-## Dostawy w grze na kopii zapisu
+## Tragarze na kopii zapisu
+
+1. Wyznacz inżyniera w F9. Włącz **Dostawy składników** i **Tragarze między strefami**. Sprawdź w logu `ZombieEngineer porter: ready`. Obsadzona stacja tragarza na mapie RuinedTemple musi mieć działającą trasę. Wyłącz na czas próby zwykły wywóz winogron.
+2. Przygotuj w Piwnicy winnicy prasę z bieżącą recepturą na 6 winogron. Zostaw 4 w jej strefie, a 10 w skrzyni na winnicy. Zostaw miejsce w piwnicy. Upewnij się, że nie ma innych odbiorców ani blokady F6. W F9 sprawdź nazwę tragarza i 2 sztuki w dostawie. Drugi wolny tragarz nie powinien powielać kursu.
+3. Po starcie sprawdź 8 sztuk w źródle, 2 w plecaku i 4 w piwnicy. Tragarz idzie swoją trasą stacji. Po sukcesie w piwnicy powinno być 6 lub powinno ruszyć tłoczenie. Sprawdź powrót tragarza oraz wznowienie zwykłych dostaw.
+4. W trakcie kolejnego kursu dołóż ręcznie 1 winogrono. Oczekuj dowozu 1 sztuki i zwrotu 1 do źródła. Powtórz ze zmianą partii, zapełnieniem magazynu i przerwaniem drogi. Sprawdź sumę zapasów oraz plecak.
+5. Powtórz z zajętym tragarzem, pełnym plecakiem, stacją fabryki, blokadą F6, istniejącym transportem do piwnicy i wyłączoną opcją tragarzy. Sprawdź też zapis w czasie kursu, zwrot do źródła, wczytanie i ponowne wykrycie braków.
+
+## Dostawcy lokalni na kopii zapisu
+
+Na czas tej części wyłącz **Tragarze między strefami**.
 
 1. W F9 wyznacz inżyniera, włącz **Dostawy składników** i wyłącz powiadomienia. Obsadzaj kolejno zwykłą i małą stację dostawcy w strefie z recepturą. Zamknij F9. Sprawdź w logu `ZombieEngineer delivery: ready`, później `assigned`, a po dostarczeniu `delivered`.
 2. Dla składnika oznaczonego jako **Stanowisko** zostaw w nim np. 2 z potrzebnych 5 sztuk. Zapewnij 8 sztuk w obsługiwanej skrzyni. Gdy gra sama nie zleci dostawy, wolny dostawca powinien pójść po 3, pobrać i przynieść 3. Sprawdź, czy ubyły ze źródła. Uwzględnij ewentualne natychmiastowe zużycie przez produkcję.
@@ -31,7 +41,7 @@ Testy obejmują podział dostaw na stanowisko i strefę, ładunek, priorytet gry
 
 ## Regresja raportu i instalatora na kopii zapisu
 
-1. Aktualizacja z 0.1.3: zamknij grę, uruchom CMD z nowej paczki. Install.log kończy się ZAINSTALOWANO, stary DLL jest poza BepInEx. W BepInEx/LogOutput.log jest tylko jedno uruchomienie Zombie Engineer 0.2.0. F6, F7 i F8 nadal działają.
+1. Aktualizacja z 0.2.0 lub 0.1.3: zamknij grę, uruchom CMD z nowej paczki. Install.log kończy się ZAINSTALOWANO, stary DLL jest poza BepInEx. W BepInEx/LogOutput.log jest tylko jedno uruchomienie Zombie Engineer 0.3.0. F6, F7 i F8 nadal działają.
 2. W F9 sprawdź nieprzezroczyste tło, dwie przewijane kolumny, cztery zakładki, czytelność przy rozdzielczości używanej dotychczas oraz +/- przy większej rozdzielczości. Zmień filtr i wybierz inżyniera. Dotychczasowy ID pozostaje, o ile zombie nadal występuje w rejestrze.
 3. W Stanowiska / receptury znajdź rzemieślnika przy prasie do winogron lub kamieniu młyńskim, któremu przydzielono konkretną recepturę. Porównaj nazwę oraz ilość potrzebną na jedną partię z natywnym ekranem receptury. Podaj faktycznie wyświetlane liczby, jeśli są różnice.
 4. Dla receptury nierozpoczętej wymagającej 5 szt. konkretnego surowca zorganizuj 2 szt. w indeksowanym inwentarzu strefy. Oczekiwane przy kompletnym odczycie: potrzeba 5, lokalnie 2, brakuje 3. Są to przykładowe liczby testowe, nie założenie o rzeczywistej recepturze. Po dostawie 3 szt. odśwież; brakuje 0. Nie traktuj obecności fizycznego zapasu jako gwarancji dostępności dla zombie.
