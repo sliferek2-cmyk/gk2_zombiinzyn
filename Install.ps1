@@ -48,7 +48,7 @@ function Assert-Compatible([string]$assembly) {
     if ($hash -ne $expected) { throw 'Niezgodna wersja DLL. Przerwano bez zmiany plikow gry.' }
 }
 try {
-    Set-Content -LiteralPath $log -Value 'Zombie Engineer 0.1.3 alpha - instalator lokalny UTF-8' -Encoding UTF8
+    Set-Content -LiteralPath $log -Value 'Zombie Engineer 0.4.1 alpha - instalator lokalny UTF-8' -Encoding UTF8
     Say 'Kompilacja lokalna. Bez pobierania zaleznosci, bez podmiany plikow gry.'
     if (![string]::IsNullOrWhiteSpace($GamePath)) {
         $game = Find-Game $GamePath
@@ -74,8 +74,10 @@ try {
         Say 'Wykryto poprzedni DLL Zombie Engineer. Aktualizacja po poprawnej kompilacji.'
     }
     if (!(Test-Path -LiteralPath (Join-Path $core 'BepInEx.dll') -PathType Leaf)) { throw 'Brak BepInEx 5. Zainstaluj loader i uruchom gre raz przed instalacja.' }
-    $source = Join-Path $here 'src\ZombieEngineer.cs'
-    if (!(Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Brak kodu zrodlowego.' }
+    $sources = @((Join-Path $here 'src\ZombieEngineer.cs'), (Join-Path $here 'src\Deliveries.cs'), (Join-Path $here 'src\Porters.cs'), (Join-Path $here 'src\Leaves.cs'), (Join-Path $here 'src\EngineerList.cs'))
+    foreach ($source in $sources) {
+        if (!(Test-Path -LiteralPath $source -PathType Leaf)) { throw ('Brak kodu zrodlowego: ' + $source) }
+    }
     $work = Join-Path ([System.IO.Path]::GetTempPath()) ('GK2ZombieEngineer_' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $work | Out-Null
     $output = Join-Path $work 'GK2.ZombieEngineer.dll'
@@ -98,7 +100,7 @@ try {
     $csc = @((Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'), (Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     $compilerArgs = @('/nologo','/nostdlib+','/target:library','/langversion:5','/optimize+','/codepage:65001',('/out:"'+$output+'"'))
     foreach ($r in $refs) { $compilerArgs += ('/reference:"'+$r+'"') }
-    $compilerArgs += ('"'+$source+'"')
+    foreach ($source in $sources) { $compilerArgs += ('"'+$source+'"') }
     $rsp = Join-Path $work 'compile.rsp'
     [System.IO.File]::WriteAllLines($rsp,[string[]]$compilerArgs,[System.Text.Encoding]::UTF8)
     $ok = $false
