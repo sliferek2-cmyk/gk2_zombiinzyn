@@ -118,7 +118,8 @@ public class PorterStationDef {
 }
 public enum CaretakerState { OnStation, WaitingOtherCaretakersOnInventory, PickingUpOrderItemFromInventory }
 public class ZombieWgoData : WgoData {
-    public string ZombieType="Caretaker";
+    public string ZombieType="Caretaker", ZombieName;
+    public string Name { get; set; }
     public MovementComponent MovementComponent=new MovementComponent();
     public Inventory porterInventory=new Inventory();
     public int checks,arrivals;
@@ -195,6 +196,7 @@ public class GameSave {
     public void PrepareToSave(SaveSlotData slot) {saved=true;}
 }
 public class GameBalance {
+    public Dictionary<string,WGODef> buildableWgos=new Dictionary<string,WGODef>();
     public List<PorterStationDef> porterStationDefs=new List<PorterStationDef>{new PorterStationDef()};
     public static GameBalance Me;
     public List<ItemDef> itemDefs=new List<ItemDef>{new ItemDef()};

@@ -12,7 +12,7 @@ using HarmonyLib;
 
 namespace GK2.ZombieEngineer
 {
-    [BepInPlugin("pl.gk2.zombieengineer", "Zombie Engineer", "0.4.0")]
+    [BepInPlugin("pl.gk2.zombieengineer", "Zombie Engineer", "0.4.1")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
         const string ExpectedSha = "7f8170ceee77ca3750aae1532a989f696742ecccb16491090dffb3f52099dfa4";
@@ -63,6 +63,7 @@ namespace GK2.ZombieEngineer
         sealed class Worker
         {
             public string Id, Role, Zone, Station, StationKey, Name, Native, Reason;
+            public string Area, Workplace, Search, Number = "";
             public string PorterNote = "";
             public string RecipeId = "", RecipeInfo = "Nie odczytano bieżącej receptury.";
             public bool? NotStarted;
@@ -129,7 +130,7 @@ namespace GK2.ZombieEngineer
                 if (getZombie == null || getZombie.ReturnType != zombieType || Find(systemType, "zombieOnSceneWgoIds") == null || Find(mainType, "ZombieSystemData") == null || networkType == null)
                     throw new MissingMemberException("Zombie registry or single-player guard API");
                 ready = true;
-                Logger.LogInfo("Zombie Engineer 0.4.0 alpha: F9, registry validated.");
+                Logger.LogInfo("Zombie Engineer 0.4.1 alpha: F9, registry validated.");
                 mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
                 if (observeStart.Value) InstallProbe(game);
                 InstallDeliveries(game);
@@ -242,7 +243,11 @@ namespace GK2.ZombieEngineer
             {"zombie_supplier_station_mini","Mała stacja dostawcy"},
             {"conveyor_assemblybench_t2","Stanowisko montażowe II"},{"chopping_spot","Stanowisko rąbania drewna"},
             {"conv_box_iron_ingot","Pakowanie sztabek żelaza"},{"porter_station_sawmill","Stacja tragarzy tartaku"},
-            {"porter_station_sawmill_2","Stacja tragarzy tartaku II"}
+            {"porter_station_sawmill_2","Stacja tragarzy tartaku II"},{"porter_station_vineyard","Stacja tragarzy winnicy"},
+            {"sawmill","Tartak"},{"sawmill_wood_crafter","Obróbka drewna"},{"weaving_loom","Krosno"},
+            {"vineyard_crafter","Stanowisko w winnicy"},{"warehouse_cellar","Piwnica magazynu"},
+            {"astrologer_tower","Wieża astrologa"},{"bathhouse","Łaźnia"},{"carrier","Tragarze"},
+            {"church","Kościół"},{"graveyard","Cmentarz"},{"morgue","Kostnica"}
         };
         static string Friendly(string s) { string label; return String.IsNullOrEmpty(s) ? "Nieodczytane" : PlaceNames.TryGetValue(s,out label) ? label : s.Replace('_',' '); }
         static string RoleLabel(string s) {
@@ -279,7 +284,7 @@ namespace GK2.ZombieEngineer
             ResetDeliveries(); ResetLeaves();
             workers.Clear(); limits.Clear(); history.Clear(); zoneSnapshots.Clear(); stationSnapshots.Clear(); startReadings.Clear(); world = null; sampledAt = 0f; next = 0f; unresolved = 0;
             ClearAlerts(); expandedIssue = ""; pendingIssue = null;
-            if (clearEngineer) { engineerId = ""; selectedZone = ""; engineerQuery = ""; idleFilter = false; selectionNotice = ""; }
+            if (clearEngineer) { engineerId = ""; selectedZone = ""; engineerQuery = ""; idleFilter = false; showWorkerIds = false; rosterSort = RosterSort.Name; selectionNotice = ""; }
         }
         void ClearAlerts()
         {
@@ -611,11 +616,7 @@ namespace GK2.ZombieEngineer
             object station = Safe(z, "AttachedWgoData"), zone = Safe(z, "WorldZoneData");
             string zoneId = Text(Safe(zone, "id")), scene = Text(Safe(z, "WorldId"));
             var w = new Worker { Zombie = z, StationObject = station, Id = id, Role = Text(Safe(z, "ZombieType")), Zone = Friendly(zoneId) + (scene.Length == 0 ? "" : " / " + scene), Station = Text(Safe(station, "id")), StationKey = GuidId(Safe(station, "UniqueId")), Name = "" };
-            foreach (string field in new string[] { "ZombieName", "zombieName", "CustomZombieName", "customZombieName", "GivenName", "givenName", "PersonalName", "personalName" }) {
-                string name = Safe(z, field) as string;
-                // No invented names. Raw localization keys remain recognizable in the report.
-                if (!String.IsNullOrWhiteSpace(name) && name.Length <= 200 && name != id && name != w.Role && !name.Any(Char.IsControl)) { w.Name = name; break; }
-            }
+            ReadWorkerLabels(w, zoneId);
             w.Status = Classify(z, station, w);
             string key="state:"+w.Role+":"+w.Native+":"+w.Status+":"+w.Reason;
             if(diagnostic.Count<100 && diagnostic.Add(key)) Logger.LogInfo("ZombieEngineer activity role="+w.Role+"; native="+w.Native+"; status="+w.Status+"; source="+w.Reason);
@@ -655,6 +656,7 @@ namespace GK2.ZombieEngineer
                     obs.Last = now; w.Duration = Mathf.Max(0f, now - obs.First); updated.Add(w);
                 } catch (Exception ex) { unresolved++; Warn("worker", ex); }
             }
+            IndexRoster(updated);
             var activeIds = new HashSet<string>(updated.Select(w => w.Id));
             foreach(string id in history.Keys.ToArray()) if (!activeIds.Contains(id)) history.Remove(id);
             workers.Clear(); workers.AddRange(updated.OrderBy(w => w.Status == State.Blocked ? 0 : w.Status == State.Idle ? 1 : 2).ThenBy(w => w.Zone).ThenBy(w => w.Id));
@@ -713,7 +715,6 @@ namespace GK2.ZombieEngineer
                 if (groups != null) foreach (Worker w in workers) foreach (string p in w.Products.ToArray()) if (groups.Contains(p) && groups[p] is string) w.Products.Add((string)groups[p]);
             } catch (Exception ex) { stockReadFailed=true; limits.Clear(); stockInfo = "Odczyt F6 niedostępny; sprawdź log. Nie przypisano żadnej przyczyny limitu."; Warn("stock adapter", ex); }
         }
-        static string WorkerLabel(Worker w) { return (String.IsNullOrEmpty(w.Name) ? "Zombie " + w.Id.Substring(0, Math.Min(8, w.Id.Length)) : w.Name) + " / " + RoleLabel(w.Role); }
         IEnumerable<Limit> MatchingLimits(Worker w)
         {
             return limits.Where(l=>w.Products.Contains(l.Key)&&(l.Cap==0||(l.Amount.HasValue&&l.Amount.Value>=l.Cap)));
@@ -785,7 +786,7 @@ namespace GK2.ZombieEngineer
             if (Event.current.type != EventType.Repaint) return;
             float width = Mathf.Min(460f, Screen.width - 24f);
             if (width <= 0f || Screen.height < 130) return;
-            GUIStyle body = new GUIStyle(GUI.skin.label); body.wordWrap = true; body.normal.textColor = Color.white;
+            GUIStyle body = new GUIStyle(GUI.skin.label); body.richText = false; body.wordWrap = true; body.normal.textColor = Color.white;
             GUIStyle title = new GUIStyle(body); title.normal.textColor = new Color(1f, .85f, .48f);
             float titleHeight = Mathf.Max(22f, title.CalcHeight(new GUIContent(alertTitle), width - 24f));
             float height = Mathf.Max(48f, body.CalcHeight(new GUIContent(alertBody), width - 24f));
@@ -1048,26 +1049,6 @@ namespace GK2.ZombieEngineer
             foreach(Limit l in limits.OrderBy(x=>x.Cap==0||(x.Amount.HasValue&&x.Amount.Value>=x.Cap)?0:1).ThenBy(x=>x.Label)) DrawLimit(l,l.Cap==0||(l.Amount.HasValue&&l.Amount.Value>=l.Cap));
             GUILayout.EndVertical();
         }
-        void DrawEngineer()
-        {
-            GUILayout.BeginVertical(cardStyle); Header("Wyznacz inżyniera"); Body("Dowolny zarejestrowany zombie; funkcja dodatkowa, nie zmiana natywnego zawodu."); Hint("Wybór zapisuje się w konfiguracji i wznawia po odnalezieniu tego samego ID.");
-            GUILayout.BeginHorizontal(); bool notify=GUILayout.Toggle(notifications.Value,"Powiadomienia w grze",toggleStyle);
-            if(notify!=notifications.Value) { notifications.Value=notify; if(!notify) ClearAlerts(); else next=0f; }
-            bool supply=GUILayout.Toggle(deliveries.Value,"Dostawy składników",toggleStyle);
-            if(supply!=deliveries.Value) { deliveries.Value=supply; next=0f; }
-            if(engineerId.Length>0&&Btn("Odwołaj inżyniera",GUILayout.Width(192))) SetEngineer(""); GUILayout.EndHorizontal();
-            bool carry=GUILayout.Toggle(porterDeliveries.Value,"Tragarze między strefami",toggleStyle);
-            if(carry!=porterDeliveries.Value) { porterDeliveries.Value=carry; next=0f; }
-            Hint("Dostawcy pracują lokalnie. Wolni tragarze mogą przynieść składniki z innych stref tej samej mapy. Wyłączenie dostaw zatrzymuje nowe kursy.");
-            GUILayout.BeginHorizontal(); GUILayout.Label("Szukaj",bodyStyle,GUILayout.Width(65)); engineerQuery=GUILayout.TextField(engineerQuery??"",inputStyle,GUILayout.ExpandWidth(true));
-            if(Btn("Wyczyść",GUILayout.Width(100))) { engineerQuery=""; idleFilter=false; }
-            idleFilter=GUILayout.Toggle(idleFilter,"Bez operacji / wolni",toggleStyle,GUILayout.Width(175)); GUILayout.EndHorizontal();
-            var eligible=workers.Where(w=>(!idleFilter||w.Status==State.Idle||w.Status==State.Unassigned)&&(String.IsNullOrEmpty(engineerQuery)||(WorkerLabel(w)+" "+w.Id+" "+w.Zone+" "+w.Station+" "+Friendly(w.Station)+" "+StateLabel(w.Status)).IndexOf(engineerQuery,StringComparison.OrdinalIgnoreCase)>=0)).OrderBy(w=>w.Id==engineerId?0:w.Status==State.Idle?1:2).ThenBy(WorkerLabel,StringComparer.CurrentCultureIgnoreCase).ThenBy(w=>w.Id).ToList();
-            Body("Dostępni: "+eligible.Count+" / "+workers.Count+". Bezczynność nie jest warunkiem przypisania."); if(selectionNotice.Length>0) GUILayout.Label(selectionNotice,greenStyle); GUILayout.EndVertical();
-            string chosen=null;
-            foreach(Worker w in eligible) { GUILayout.BeginHorizontal(rowStyle); GUILayout.BeginVertical(GUILayout.ExpandWidth(true)); GUILayout.Label(WorkerLabel(w)+"  |  "+StateLabel(w.Status),StatusStyle(w.Status)); Hint(w.Zone+" | "+Friendly(w.Station)+" | ID: "+w.Id); GUILayout.EndVertical(); bool current=w.Id==engineerId; bool prev=GUI.enabled; GUI.enabled=prev&&!current; if(GUILayout.Button(current?"INŻYNIER":"Wyznacz",current?selectedStyle:buttonStyle,GUILayout.Width(130),GUILayout.Height(40))&&!current) chosen=w.Id; GUI.enabled=prev; GUILayout.EndHorizontal(); }
-            if(chosen!=null) SetEngineer(chosen);
-        }
         void OnGUI()
         {
             if(!ready||!modEnabled.Value||world==null) return;
@@ -1079,12 +1060,12 @@ namespace GK2.ZombieEngineer
                 float scale=Mathf.Min(Mathf.Clamp(pref,.65f,1.8f),Mathf.Min((Screen.width-16f)/1120f,(Screen.height-16f)/780f)); if(scale<=0f) return;
                 GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1120f*scale)/2f,(Screen.height-780f*scale)/2f,0),Quaternion.identity,new Vector3(scale,scale,1f));
                 GUILayout.BeginArea(new Rect(0,0,1120,780),panelStyle);
-                GUILayout.BeginHorizontal(); GUILayout.Label(new GUIContent("GILDIA / ZOMBIE INŻYNIER  •  0.4.0 alpha",gearIcon),titleStyle,GUILayout.ExpandWidth(true));
+                GUILayout.BeginHorizontal(); GUILayout.Label(new GUIContent("GILDIA / ZOMBIE INŻYNIER  •  0.4.1 alpha",gearIcon),titleStyle,GUILayout.ExpandWidth(true));
                 if(Btn("−",GUILayout.Width(35))) panelScale.Value=Mathf.Max(.65f,scale-.1f);
                 if(Btn("+",GUILayout.Width(35))) panelScale.Value=Mathf.Min(1.8f,scale+.1f);
                 bool close=Btn("Zamknij F9",GUILayout.Width(130)); GUILayout.EndHorizontal();
                 GUILayout.BeginVertical(rowStyle); Worker eng=workers.FirstOrDefault(w=>w.Id==engineerId);
-                GUILayout.Label(eng==null?(engineerId.Length==0?"Nie wybrano inżyniera — raport diagnostyczny.":"Inżynier poza rejestrem — automatyzacja wstrzymana."):"Inżynier: "+WorkerLabel(eng),boldStyle);
+                GUILayout.Label(eng==null?(engineerId.Length==0?"Nie wybrano inżyniera — raport diagnostyczny.":"Inżynier poza rejestrem — automatyzacja wstrzymana."):"Inżynier: "+EngineerLabel(eng),boldStyle);
                 Hint(eng==null?"Wyznacz zombie w zakładce Wybór inżyniera.":(notifications.Value?"Monitoruje produkcję także po zamknięciu F9.":"Powiadomienia wyłączone.")+"  Funkcja dodatkowa — zachowuje dotychczasowe zadanie."); GUILayout.EndVertical();
                 GUILayout.BeginHorizontal(); string[] tabs={"Raport","Stanowiska / receptury","Zapasy F6","Wybór inżyniera","Nadwyżki"};
                 Texture2D[] tabIcons={reportIcon,stationIcon,stockIcon,workerIcon,gearIcon};
@@ -1092,7 +1073,13 @@ namespace GK2.ZombieEngineer
                 if(Btn("Odśwież",GUILayout.Width(118),GUILayout.Height(39))) next=0f; GUILayout.EndHorizontal();
                 Hint(sampledAt==0f?"Brak aktualnego pomiaru.":"Odczytano: "+workers.Count+"  |  Nieodczytane: "+unresolved+"  |  Pomiar: "+Mathf.Max(0,Time.realtimeSinceStartup-sampledAt).ToString("0.0")+" s temu  |  Receptury odczytane: "+workers.Count(w=>w.RecipeComplete)+" / "+workers.Count+"  |  Start: "+(probeReady&&observeStart.Value?"obserwacja":"bez sondy"));
                 if(error.Length>0) GUILayout.Label(error,redStyle);
-                if(tab==0) DrawReport(); else { scroll=GUILayout.BeginScrollView(scroll,GUILayout.ExpandHeight(true)); if(tab==1) DrawStations(); else if(tab==2) DrawStock(); else if(tab==3) DrawEngineer(); else DrawLeaves(); GUILayout.EndScrollView(); }
+                if(tab==0) DrawReport();
+                else if(tab==3) DrawEngineer();
+                else {
+                    scroll=GUILayout.BeginScrollView(scroll,GUILayout.ExpandHeight(true));
+                    if(tab==1) DrawStations(); else if(tab==2) DrawStock(); else DrawLeaves();
+                    GUILayout.EndScrollView();
+                }
                 GUILayout.BeginVertical(rowStyle); Hint(DeliveryStatus()); GUILayout.EndVertical(); GUILayout.EndArea(); if(close) TogglePanel();
             } catch(Exception ex) { Warn("GUI",ex); open=false; history.Clear(); }
             finally { GUI.matrix=old; GUI.color=oldColor; GUI.backgroundColor=oldBackground; GUI.contentColor=oldContent; GUI.depth=oldDepth; GUI.enabled=oldEnabled; }

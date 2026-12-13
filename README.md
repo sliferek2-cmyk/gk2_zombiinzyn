@@ -1,22 +1,29 @@
-# GK2 Zombie Engineer 0.4.0 alpha
+# GK2 Zombie Engineer 0.4.1 alpha
 
-Wyznacz inżyniera w **F9 → Wybór inżyniera**. W **F9 → Nadwyżki** możesz włączyć przetwarzanie liści na węgiel, torf i czysty papier. Po aktualizacji ta funkcja czeka na Twoją decyzję.
+Wyznacz inżyniera w **F9 → Wybór inżyniera**. W **F9 → Nadwyżki** możesz włączyć przetwarzanie liści na węgiel, torf i czysty papier. Po pierwszej instalacji przetwarzanie jest wyłączone. Aktualizacja z 0.4.0 zachowuje Twoje ustawienia.
 
 Dostawy składników i kursy tragarzy między strefami są domyślnie aktywne. Dostawca uzupełnia braki lokalnie. Tragarz może dostarczyć składniki z innej strefy na tej samej mapie. Wszystkie trzy funkcje działają także przy zamkniętym F9 i wyłączonych powiadomieniach.
 
 Graveyard Keeper 2 na Windows, BepInEx 5 i HarmonyX. Tylko gra jednoosobowa. Wymagany build `1.013.6.4038afd58a` (GK2 Fixes) z SHA-256 `Assembly-CSharp.dll` równym `7f8170ceee77ca3750aae1532a989f696742ecccb16491090dffb3f52099dfa4`.
 
-## Instalacja i aktualizacja z 0.1.0–0.1.3, 0.2.0 i 0.3.0
+## Instalacja i aktualizacja z 0.1.0–0.1.3, 0.2.0, 0.3.0 i 0.4.0
 
-W GK2 Mod Managerze 0.3.3 zamknij grę i GOG Galaxy, zrób kopię zapisu i wybierz **Live Sync • GitHub → Zombie Engineer F9 (alpha) → Aktualizuj wybrany mod**. Manager zachowuje konfigurację i archiwizuje DLL w `mody/_kopie_pluginow/`.
+Zamknij grę i GOG Galaxy, zrób kopię zapisu i w GK2 Mod Managerze 0.3.3 lub nowszym wybierz **Live Sync • GitHub → Zombie Engineer F9 (alpha) → Aktualizuj wybrany mod**. Manager zachowuje konfigurację i archiwizuje DLL w `mody/_kopie_pluginow/`.
 
 ### Instalacja ręczna
 
 1. Zrób kopię zapisu, zamknij grę i GOG Galaxy.
 2. Rozpakuj nowy ZIP do folderu `mody` w katalogu gry. Uruchom **Zbuduj-i-zainstaluj.cmd z nowej paczki**.
 3. Instalator kompiluje lokalnie i dopiero po sukcesie aktualizuje `BepInEx/plugins/GK2.ZombieEngineer/GK2.ZombieEngineer.dll`. Dotychczasowy DLL archiwizuje poza BepInEx, w `GK2-Mod-Backups/ZombieEngineer` jako `.dll.bak`. Nie trzeba usuwać go ręcznie. Przy błędzie kompilacji stary DLL zostaje na miejscu. Bez pobierania zależności i bez podmiany plików gry.
-4. Wczytaj kopię zapisu jednoosobowego. F9 musi pokazywać **0.4.0 alpha**. Wybór inżyniera i konfiguracja pozostają bez zmian, jeśli ID nadal istnieje w rejestrze.
+4. Wczytaj kopię zapisu jednoosobowego. F9 musi pokazywać **0.4.1 alpha**. Wybór inżyniera i konfiguracja pozostają bez zmian, jeśli ID nadal istnieje w rejestrze.
 5. F9 → **Stanowiska / receptury**. Wyszukaj stanowisko, strefę, zombie lub nazwę składnika. Pod bieżącą recepturą jest tabela składników. Raport pokazuje także wykazane niedobory oraz ewentualne limity F6.
+
+## F9 → Wybór inżyniera
+
+- Pierwszy wiersz pokazuje imię z gry, zawód i stan. Pod spodem znajdziesz strefę oraz stanowisko. Przydział widać również w nagłówku F9. Gdy nie da się ustalić imienia, etykietą jest zawód.
+- Wybrany inżynier jest pierwszy wśród wyników. Kliknij **Imię**, **Strefa** lub **Zawód**, żeby posortować pozostałych. Wyszukiwarka pozostaje na ekranie podczas przewijania. Spróbuj wpisać `dom dostawca` albo `mala stacja`. Słowa mogą wystąpić w dowolnej kolejności, a polskie znaki są opcjonalne.
+- Osoby o tym samym imieniu rozróżnisz po numerach **#1**, **#2** i miejscu pracy. Numer zależy od składu rejestru. Filtrowanie i sortowanie go nie zmieniają. Przełącznik **Pokaż ID** odsłania pełny identyfikator, bieżącą strefę z nazwą mapy oraz kod stanowiska. Po fragmencie ID można wyszukiwać także przy wyłączonym przełączniku.
+- Kliknięcie **Wyznacz** zachowuje dotychczasową pracę zombiaka. F9 zapisuje wybór po pełnym ID i nie zmienia imion w grze. Odczytuje `ZombieWgoData.Name` i tłumaczy klucze `zombie_name_*` przez `LLBase.L(string)`, tak jak okno pracownika w grze. Gildia F7 jest opcjonalna.
 
 ## F9 → Nadwyżki
 
@@ -41,7 +48,7 @@ Raport pokazuje stan zapasów, liczbę wykorzystanych liści i wyprodukowanych p
 
 ## Tragarze między strefami
 
-**Przykład z winnicy**. Prasa w Piwnicy winnicy potrzebuje 6 winogron, a wspólne skrzynie w piwnicy mają 4. Jeśli w skrzyni przy farmie są przynajmniej 2 wolne winogrona, tragarz może zabrać 2 do plecaka. W F9 przy prasie zobaczysz imię lub ID tragarza, ilość i kierunek **Winnica → Piwnica winnicy**. Zapas w piwnicy rośnie po udanej dostawie. Prasa może go od razu zużyć.
+**Przykład z winnicy**. Prasa w Piwnicy winnicy potrzebuje 6 winogron, a wspólne skrzynie w piwnicy mają 4. Jeśli w skrzyni przy farmie są przynajmniej 2 wolne winogrona, tragarz może zabrać 2 do plecaka. W F9 przy prasie zobaczysz imię lub zawód tragarza, ilość i kierunek **Winnica → Piwnica winnicy**. Zapas w piwnicy rośnie po udanej dostawie. Prasa może go od razu zużyć.
 
 - Dodatkowy kurs wymaga opcji `PorterDeliveries = true` i `Deliveries = true` w sekcji `[Engineer]`. Gra najpierw sprawdza własne zamówienia. Tragarz musi czekać przy czynnej stacji, z pustym plecakiem i bez rozpoczętej trasy. Stacja `porter_station_conveyor_storage` pozostaje przy zamówieniach miasta.
 - Mod daje pierwszeństwo dostawom lokalnym. Potem szuka zwykłych skrzyń na tej samej mapie. Dla piwnicy najpierw sprawdza winnicę. Uwzględnia m.in. lokalne receptury, zlecenia dostaw, ładunki tragarzy i wolne miejsce. Pomija duże przedmioty, niejednoznaczne grupy jakości, skrzynie z aliasem i nieaktywne magazyny.
@@ -89,11 +96,11 @@ Sonda startu receptury jest opcjonalna i tylko obserwuje wyniki. Dostawy działa
 
 **Gra może zapisać lokalne zlecenie dostawcy.** Plan kursu pozostaje w pamięci bieżącego świata. Po wczytaniu kurs bez planu podlega przerwaniu lub zwrotowi przez grę. Sprawdź to na kopii zapisu przed użyciem w głównej rozgrywce.
 
-Aby wycofać aktualizację, wyłącz **Przetwarzaj liście w tle** oraz **Dostawy składników**, pozwól zakończyć kursy, zapisz grę i zamknij ją. Przenieś DLL 0.4.0 poza BepInEx. Przywróć kopię `.dll.bak` z `GK2-Mod-Backups/ZombieEngineer` pod nazwą `GK2.ZombieEngineer.dll` w folderze pluginu. Nie zostawiaj obu wersji w BepInEx. Zachowaj kopię zapisu sprzed aktualizacji.
+Aby wycofać aktualizację, wyłącz **Przetwarzaj liście w tle** oraz **Dostawy składników**, pozwól zakończyć kursy, zapisz grę i zamknij ją. Przenieś DLL 0.4.1 poza BepInEx. Przywróć kopię `.dll.bak` z `GK2-Mod-Backups/ZombieEngineer` pod nazwą `GK2.ZombieEngineer.dll` w folderze pluginu. Nie zostawiaj obu wersji w BepInEx. Zachowaj kopię zapisu sprzed aktualizacji.
 
 ## Status testów
 
-Kod 0.4.0 skompilowano w trybie C# 5 z oryginalnym `Assembly-CSharp.dll` zgodnym z SHA powyżej, BepInEx 5.4.23.3, HarmonyX oraz zastępczymi typami Unity i LazyBearTechnology. Testy obejmują symulację przetwarzania liści, limitów F6 i dostaw oraz osobne uruchomienie prawdziwych poprawek HarmonyX na tych obiektach. Instalacja na Windows, ruch, zwroty, zapis i współpraca z innymi modami wymagają sprawdzenia w grze. Zobacz [TESTY.md](TESTY.md). W razie problemu prześlij `Install.log`, `BepInEx/LogOutput.log` i zrzut F9 dla konkretnej receptury.
+Kod 0.4.1 skompilowano w trybie C# 5 z oryginalnym `Assembly-CSharp.dll` zgodnym z SHA powyżej, BepInEx 5.4.23.3, HarmonyX oraz zastępczymi typami Unity i LazyBearTechnology. Testy obejmują listę 67 zombiaków, powtarzające się imiona, wyszukiwanie, wybór po ID, symulację przetwarzania liści, limitów F6 i dostaw oraz osobne uruchomienie prawdziwych poprawek HarmonyX na tych obiektach. Instalacja na Windows, ruch, zwroty, zapis i współpraca z innymi modami wymagają sprawdzenia w grze. Zobacz [TESTY.md](TESTY.md). W razie problemu prześlij `Install.log`, `BepInEx/LogOutput.log` i zrzut F9 dla konkretnej receptury.
 
 Źródła techniczne: [Smart Stock / LocalCoal.cs](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalCoal.cs), [Smart Stock / LocalLogs.cs](https://github.com/sliferek2-cmyk/gk2_smartstock/blob/main/LocalLogs.cs), [Global Stock Manager](https://github.com/sliferek2-cmyk/gk2_Global-Stock-Manager/blob/main/src/GlobalStockManager.cs), [Gildia Zombiaków](https://github.com/sliferek2-cmyk/gk2_GK2-Mod-Manager/blob/main/src/ZombieGuild.cs). Podstawą dostaw jest Zombie Engineer 0.1.3.
 

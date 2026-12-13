@@ -111,7 +111,11 @@ namespace UnityEngine {
     public class GUILayoutOption {}
     public static class GUILayoutUtility { public static Rect GetRect(params object[] args) {return null;} }
     public static class GUILayout {
-        public static void Label(params object[] args) {}
+        public static Action<string> OnLabel;
+        public static string Click;
+        public static void Label(params object[] args) {
+            if(OnLabel!=null && args[0] is string) OnLabel((string)args[0]);
+        }
         public static void BeginArea(params object[] args) {}
         public static void EndArea() {}
         public static void BeginHorizontal(params object[] args) {}
@@ -121,9 +125,12 @@ namespace UnityEngine {
         public static Vector2 BeginScrollView(params object[] args) {return Vector2.zero;}
         public static void EndScrollView() {}
         public static void Space(float n) {}
-        public static bool Toggle(params object[] args) {return false;}
-        public static bool Button(params object[] args) {return false;}
-        public static string TextField(params object[] args) {return "";}
+        public static bool Toggle(params object[] args) {return (bool)args[0];}
+        public static bool Button(params object[] args) {
+            if(!GUI.enabled || Click==null || !Click.Equals(args[0])) return false;
+            Click=null; return true;
+        }
+        public static string TextField(params object[] args) {return (string)args[0];}
         public static GUILayoutOption Width(float f) {return null;}
         public static GUILayoutOption Height(float f) {return null;}
         public static GUILayoutOption ExpandHeight(bool b) {return null;}

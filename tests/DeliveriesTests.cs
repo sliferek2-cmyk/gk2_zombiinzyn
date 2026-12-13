@@ -226,6 +226,7 @@ namespace GK2.ZombieEngineer
             Check(f.zone.Orders.Count==1 && f.second.started && f.p.trips.Count==1,"replace abandoned reservation");
             RunPorterTests();
             RunLeavesTests();
+            RunRosterTests();
             Check(BepInEx.Log.Warnings.Count==0,String.Join("\n",BepInEx.Log.Warnings.ToArray()));
             f=new Fixture(); f.courier.fail=true; f.Dispatch();
             Check(f.zone.Orders.Count==0 && !f.courier.HasCaretakerExecutingOrder && f.p.trips.Count==0,"rollback failed start");
