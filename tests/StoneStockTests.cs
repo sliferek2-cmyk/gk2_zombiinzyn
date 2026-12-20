@@ -112,6 +112,8 @@ internal static class StoneStockTests
     /// <summary>Exercise cache bounds, route separation, metadata inheritance and session invalidation.</summary>
     private static void Caches()
     {
+        Check(NativePerformancePolicy.ShouldPlan(true,0) && NativePerformancePolicy.ShouldPlan(false,1) && !NativePerformancePolicy.ShouldPlan(false,0),
+            "no background chest planning without an idle porter; open panel still diagnosed");
         Check(NativeMemberCache.Find(typeof(ZombieWgoData),"id")!=null &&
               Object.ReferenceEquals(NativeMemberCache.Find(typeof(ZombieWgoData),"id"),NativeMemberCache.Find(typeof(ZombieWgoData),"id")),
             "metadata reused for inherited members");

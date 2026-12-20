@@ -60,6 +60,10 @@ namespace GK2.ZombieEngineer
         Type mainType, networkType, systemType, zombieType, guidType, craftType;
         MethodInfo getZombie;
         bool ready, open, oldInput = true;
+        Type keyboardType;
+        float nextKeyboardProbe;
+        string keyboardKey;
+        KeyCode keyboardKeyCode;
         float next, sampledAt;
         object world;
         string engineerId = "", error = "", stockInfo = "", selectedZone = "";
@@ -292,12 +296,24 @@ namespace GK2.ZombieEngineer
             if (player == null || String.IsNullOrEmpty(Text(Read(player, "currentGameSceneId")))) return null;
             return Read(Read(main, "GameSave"), "WorldData");
         }
+        /// <summary>Read the current key state every frame, but resolve the optional InputSystem type and key name only when needed.</summary>
         bool KeyPressed()
         {
-            if (oldInput) { try { if (Input.GetKeyDown(hotkey.Value)) return true; } catch { oldInput = false; } }
+            KeyCode key = hotkey.Value;
+            if (oldInput) { try { if (Input.GetKeyDown(key)) return true; } catch { oldInput = false; } }
             try {
-                Type keyboard = Type.GetType("UnityEngine.InputSystem.Keyboard, Unity.InputSystem");
-                return Flag(Safe(Safe(Safe(keyboard, "current"), hotkey.Value.ToString().ToLowerInvariant() + "Key"), "wasPressedThisFrame")) == true;
+                if (keyboardType == null) {
+                    float now = Time.realtimeSinceStartup;
+                    if (now < nextKeyboardProbe) return false;
+                    nextKeyboardProbe = now + 5f;
+                    keyboardType = Type.GetType("UnityEngine.InputSystem.Keyboard, Unity.InputSystem");
+                    if (keyboardType == null) return false;
+                }
+                if (keyboardKey == null || keyboardKeyCode != key) {
+                    keyboardKeyCode = key;
+                    keyboardKey = key.ToString().ToLowerInvariant() + "Key";
+                }
+                return Flag(Safe(Safe(Safe(keyboardType, "current"), keyboardKey), "wasPressedThisFrame")) == true;
             } catch { return false; }
         }
         void Reset(bool clearEngineer)

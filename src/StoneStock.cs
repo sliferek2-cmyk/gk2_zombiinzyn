@@ -9,6 +9,16 @@ using HarmonyLib;
 namespace GK2.ZombieEngineer
 {
 
+    /// <summary>Skip expensive logistics planning when there is no courier and no diagnostic panel to populate.</summary>
+    internal static class NativePerformancePolicy
+    {
+        /// <summary>Keep full diagnostics while F9 is open, but avoid useless planning in the background.</summary>
+        internal static bool ShouldPlan(bool dashboardOpen, int idlePorters)
+        {
+            return dashboardOpen || idlePorters > 0;
+        }
+    }
+
     /// <summary>Cache CLR metadata, including missing members; never cache mutable game values.</summary>
     internal static class NativeMemberCache
     {
