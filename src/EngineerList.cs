@@ -148,6 +148,11 @@ namespace GK2.ZombieEngineer
             GUILayout.EndHorizontal();
             Hint("Dostawcy pracują lokalnie. Tragarze mogą przynieść składniki z innych stref tej samej mapy. Wyłączenie dostaw zatrzymuje nowe kursy.");
 
+            bool limitStone = GUILayout.Toggle(stoneStockEnabled.Value, "Kamień: maks. 50% składu docelowego", toggleStyle);
+            if (limitStone != stoneStockEnabled.Value) stoneStockEnabled.Value = limitStone;
+            if (stoneStock == null || !stoneStock.Ready) Hint("Limit kamienia niedostępny — sprawdź LogOutput.log.");
+            else if (limitStone) Hint("Tragarze nie biorą nadmiaru kamienia; istniejący ładunek rozładowują normalnie.");
+
             string query = engineerQuery;
             bool idle = idleFilter;
             RosterSort order = rosterSort;

@@ -12,12 +12,33 @@ using HarmonyLib;
 
 namespace GK2.ZombieEngineer
 {
-    [BepInPlugin("pl.gk2.zombieengineer", "Zombie Engineer", "0.4.1")]
+    [BepInPlugin("pl.gk2.zombieengineer", "Zombie Engineer", "0.4.2")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
         const string ExpectedSha = "7f8170ceee77ca3750aae1532a989f696742ecccb16491090dffb3f52099dfa4";
         const BindingFlags Members = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
         ConfigEntry<bool> modEnabled;
+        ConfigEntry<bool> stoneStockEnabled;
+        StoneStockGuard stoneStock;
+
+        /// <summary>Install the native stone guard independently of selected engineer and dispatch jobs.</summary>
+        void InstallStoneStock(Assembly game)
+        {
+            try {
+                stoneStock = new StoneStockGuard(game, Session,
+                    () => ready && modEnabled.Value && stoneStockEnabled.Value && System.Threading.Thread.CurrentThread.ManagedThreadId == mainThread,
+                    message => Logger.LogInfo("ZombieEngineer " + message), message => Logger.LogWarning("ZombieEngineer " + message));
+                stoneStock.Install();
+            } catch (Exception ex) { Warn("stone stock unavailable", ex); }
+        }
+
+        /// <summary>Remove stone hooks without preventing other plugin cleanup.</summary>
+        void RemoveStoneStock()
+        {
+            try { if (stoneStock != null) stoneStock.Remove(); }
+            catch (Exception ex) { Warn("stone stock unpatch", ex); }
+            finally { stoneStock = null; }
+        }
         ConfigEntry<KeyCode> hotkey;
         ConfigEntry<float> interval, sustained, panelScale;
         ConfigEntry<string> savedEngineer;
@@ -108,6 +129,7 @@ namespace GK2.ZombieEngineer
             savedEngineer = Config.Bind("Engineer", "SelectedId", "", "Last selected registered zombie ID; restored only on an exact registry match.");
             deliveries = Config.Bind("Engineer", "Deliveries", true, "Allow idle supplier station caretakers to deliver missing ingredients while an engineer is assigned.");
             porterDeliveries = Config.Bind("Engineer", "PorterDeliveries", true, "Allow idle porters to fetch missing ingredients from chests in other zones of the same scene.");
+            stoneStockEnabled = Config.Bind("Engineer", "LimitStoneStock", true, "Limit new native stone deliveries to 50% of destination capacity, including incoming backpacks.");
             BindLeaves();
             notifications = Config.Bind("Engineer", "Notifications", true, "Show advisory notifications during single-player gameplay.");
             alertInterval = Config.Bind("Engineer", "NotificationIntervalSeconds", 45f, "Minimum gap between notifications (15-300 s).");
@@ -130,9 +152,10 @@ namespace GK2.ZombieEngineer
                 if (getZombie == null || getZombie.ReturnType != zombieType || Find(systemType, "zombieOnSceneWgoIds") == null || Find(mainType, "ZombieSystemData") == null || networkType == null)
                     throw new MissingMemberException("Zombie registry or single-player guard API");
                 ready = true;
-                Logger.LogInfo("Zombie Engineer 0.4.1 alpha: F9, registry validated.");
+                Logger.LogInfo("Zombie Engineer 0.4.2 alpha: F9, registry validated.");
                 mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
                 if (observeStart.Value) InstallProbe(game);
+                InstallStoneStock(game);
                 InstallDeliveries(game);
             } catch (Exception ex) { ready = false; error = "Niezgodna wersja gry lub API. Sprawdź LogOutput.log."; Logger.LogError(ex); }
         }
@@ -885,7 +908,7 @@ namespace GK2.ZombieEngineer
             workerIcon=PixelIcon(new[]{"...######...","..#++++++#..","..#++++++#..","..#o+oo+o#..","..#++++++#..","...#++++#...","....####....","...#++++#...","..#++++++#..",".#++++++++#.",".##########.","............"},Gold);
             greenBadge=Badge(Green); amberBadge=Badge(Amber); redBadge=Badge(Red); blueBadge=Badge(Blue); grayBadge=Badge(Muted);
         }
-        void OnDestroy() { RemoveDeliveries(); probeReady=false; if(System.Object.ReferenceEquals(probeOwner,this)) probeOwner=null; try { if(probeHarmony!=null) probeHarmony.UnpatchSelf(); } catch { } startReadings.Clear(); foreach(Texture2D t in uiTextures) if(t!=null) UnityEngine.Object.Destroy(t); uiTextures.Clear(); }
+        void OnDestroy() { RemoveStoneStock(); RemoveDeliveries(); probeReady=false; if(System.Object.ReferenceEquals(probeOwner,this)) probeOwner=null; try { if(probeHarmony!=null) probeHarmony.UnpatchSelf(); } catch { } startReadings.Clear(); foreach(Texture2D t in uiTextures) if(t!=null) UnityEngine.Object.Destroy(t); uiTextures.Clear(); }
         void Header(string title) { Texture2D icon=title.StartsWith("Stan załogi")||title.StartsWith("Wyznacz")?workerIcon:title.StartsWith("Potencjalne")||title.StartsWith("Global Stock")||title.StartsWith("Zapotrzebowanie")?stockIcon:title.StartsWith("Stanowiska")?stationIcon:title.StartsWith("Legenda")?reportIcon:gearIcon; GUILayout.Label(new GUIContent(title,icon),sectionStyle); }
         void Body(string text) { GUILayout.Label(text,bodyStyle); }
         void Hint(string text) { GUILayout.Label(text,mutedStyle); }
@@ -1060,7 +1083,7 @@ namespace GK2.ZombieEngineer
                 float scale=Mathf.Min(Mathf.Clamp(pref,.65f,1.8f),Mathf.Min((Screen.width-16f)/1120f,(Screen.height-16f)/780f)); if(scale<=0f) return;
                 GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1120f*scale)/2f,(Screen.height-780f*scale)/2f,0),Quaternion.identity,new Vector3(scale,scale,1f));
                 GUILayout.BeginArea(new Rect(0,0,1120,780),panelStyle);
-                GUILayout.BeginHorizontal(); GUILayout.Label(new GUIContent("GILDIA / ZOMBIE INŻYNIER  •  0.4.1 alpha",gearIcon),titleStyle,GUILayout.ExpandWidth(true));
+                GUILayout.BeginHorizontal(); GUILayout.Label(new GUIContent("GILDIA / ZOMBIE INŻYNIER  •  0.4.2 alpha",gearIcon),titleStyle,GUILayout.ExpandWidth(true));
                 if(Btn("−",GUILayout.Width(35))) panelScale.Value=Mathf.Max(.65f,scale-.1f);
                 if(Btn("+",GUILayout.Width(35))) panelScale.Value=Mathf.Min(1.8f,scale+.1f);
                 bool close=Btn("Zamknij F9",GUILayout.Width(130)); GUILayout.EndHorizontal();
