@@ -1,4 +1,4 @@
-# Testy Zombie Engineer 0.4.1 alpha
+# Testy Zombie Engineer 0.4.2 alpha
 
 ## Automatyczne sprawdzenia poza grą
 
@@ -73,3 +73,14 @@ Na czas tej części wyłącz **Tragarze między strefami**.
 11. W raporcie F9 sprawdź krótkie karty: nazwa stanowiska, problem, brakująca ilość (jeśli odczytana), jedna sugestia. Szczegóły/Zwiń pokazują lub ukrywają tabelę. Liczniki pozostają widoczne podczas przewijania.
 12. Sprawdź na kopii zapisu stanowisko węgla przy limicie F6: jeśli sonda zaobserwuje OK -> NotEnoughSpaceInMultiInventory i wyłącznie znane postfixy, oczekiwany Limit F6 zamiast czerwonej awarii; bez pomiaru tylko możliwy związek z F6. Sprawdź log ZombieEngineer start probe oraz ZombieEngineer start status. Porównaj zachowanie F6 przy włączonej i wyłączonej sondzie (restart).
 13. Sprawdź oczekiwanie na magazyn, niemożność odłożenia wyrobu i stan na stanowisku. Nie oznaczamy Free/OnStation jako bezczynnych. Podeślij log z wpisami unknown schema, start status i materiały.
+
+## Regresja 0.4.2: kamień nie blokuje marmuru
+
+1. Na kopii zapisu, z włączonym Smart Stock 0.1.7 i limitem kamienia F9, przygotuj skład kamienia o pojemności np. 10 jednostek oraz aktywną stację tragarza z kamieniem i marmurem.
+2. Przy 4/10 tragarz może pobrać najwyżej 1 kamień; przy 5/10 i 6/10 nie pobiera nowego kamienia. Po wyczerpaniu części zapasu wznowi dostawy wyłącznie do 5/10.
+3. Dwa portery obsługujące ten sam skład nie powinny razem wysłać więcej niż wynosi deficyt do 50%. Dostęp TOP współdzielący dane nie powinien podwoić pojemności.
+4. Przy pełnym plecaku ze starego zapisu zwolnij fizyczne miejsce w składzie kamienia. Istniejący ładunek ma zostać rozładowany przez grę bez utraty, także gdy skład przekracza 50%; po opróżnieniu plecaka nie wolno pobierać nadmiaru kamienia. Sprawdź kurs z marmurem.
+5. Przy stanie marmuru poniżej 50% sprawdź jego dostawę do fabryki przez Smart Stock. Wyłączenie limitu kamienia w F9 przywraca natywną decyzję pobierania. Sprawdź niezmienioną trasę zamówień.
+6. Sprawdź `LogOutput.log`: start StoneStock oraz decyzje z rzeczywistym ID kamienia. Brak zgodności API/IL nie może zmienić innych funkcji F9.
+
+Test wykonywalny na atrapach API: `tests/StoneStockTests.cs` i workflow `.github/workflows/stone-stock-tests.yml`. Wymagana oddzielna próba w grze.

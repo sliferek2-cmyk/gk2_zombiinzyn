@@ -1,4 +1,15 @@
-# GK2 Zombie Engineer 0.4.1 alpha
+# GK2 Zombie Engineer 0.4.2 alpha
+
+## 0.4.2 alpha – limit kamienia w transporcie
+
+W **F9 → Wybór inżyniera** przełącznik **Kamień: maks. 50% składu docelowego** jest domyślnie włączony. Działa w grze jednoosobowej także przy zamkniętym F9 i bez wyznaczonego inżyniera, o ile mod jest włączony. Można go wyłączyć w F9 lub przez `[Engineer] LimitStoneStock = false` w konfiguracji.
+
+Natywni tragarze pobierają surowy kamień tylko w ilości, która mieści się w 50% rzeczywistej pojemności ich natywnej trasy docelowej. Uwzględniane są filtry, wolne miejsce, już zmagazynowany kamień oraz plecaki tragarzy o nakładających się celach. Współdzielony magazyn i jego dostęp TOP liczą się raz. Dla nieparzystej pojemności limit jest zaokrąglany w dół. Zapełnienie co najmniej 50% wstrzymuje nowe pobrania kamienia; poniżej 50% można ponownie dostarczać do tego limitu. To nie jest cykl do 100%: pozostałe miejsce powinno pozostać dostępne dla innych surowców.
+
+Marmur i inne przedmioty pozostają w natywnym transporcie i dotychczasowych modach; Smart Stock 0.1.7 nadal odpowiada za marmur fabryki od progu 50% do pełna. Limit nie zmienia rozładunku ani zawartości plecaka. Jeśli aktualny zapis zawiera już tragarza z pełnym plecakiem kamienia, zużyj kamień ze składu, żeby umożliwić dotychczasowy rozładunek; nie usuwamy ani nie teleportujemy ładunku. Nie zmieniamy trasy zamówień fabryki, pracy kamieniarzy ani F6.
+
+W logu szukaj `ZombieEngineer StoneStock: gotowy; limit=50%` oraz decyzji ze stanem, wolnym miejscem, ładunkiem w drodze i ilością do pobrania. Testy `tests/StoneStockTests.cs` wykonują rzeczywisty kontroler na atrapach natywnego API; nie zastępują próby na kopii zapisu w Unity. Zobacz TESTY.md.
+
 
 Wyznacz inżyniera w **F9 → Wybór inżyniera**. W **F9 → Nadwyżki** możesz włączyć przetwarzanie liści na węgiel, torf i czysty papier. Po pierwszej instalacji przetwarzanie jest wyłączone. Aktualizacja z 0.4.0 zachowuje Twoje ustawienia.
 
@@ -6,7 +17,7 @@ Dostawy składników i kursy tragarzy między strefami są domyślnie aktywne. D
 
 Graveyard Keeper 2 na Windows, BepInEx 5 i HarmonyX. Tylko gra jednoosobowa. Wymagany build `1.013.6.4038afd58a` (GK2 Fixes) z SHA-256 `Assembly-CSharp.dll` równym `7f8170ceee77ca3750aae1532a989f696742ecccb16491090dffb3f52099dfa4`.
 
-## Instalacja i aktualizacja z 0.1.0–0.1.3, 0.2.0, 0.3.0 i 0.4.0
+## Instalacja i aktualizacja z 0.1.0–0.1.3, 0.2.0, 0.3.0, 0.4.0 i 0.4.1
 
 Zamknij grę i GOG Galaxy, zrób kopię zapisu i w GK2 Mod Managerze 0.3.3 lub nowszym wybierz **Live Sync • GitHub → Zombie Engineer F9 (alpha) → Aktualizuj wybrany mod**. Manager zachowuje konfigurację i archiwizuje DLL w `mody/_kopie_pluginow/`.
 
