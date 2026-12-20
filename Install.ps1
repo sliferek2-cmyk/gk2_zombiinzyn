@@ -48,7 +48,7 @@ function Assert-Compatible([string]$assembly) {
     if ($hash -ne $expected) { throw 'Niezgodna wersja DLL. Przerwano bez zmiany plikow gry.' }
 }
 try {
-    Set-Content -LiteralPath $log -Value 'Zombie Engineer 0.4.2 alpha - instalator lokalny UTF-8' -Encoding UTF8
+    Set-Content -LiteralPath $log -Value 'Zombie Engineer 0.4.3 alpha - instalator lokalny UTF-8' -Encoding UTF8
     Say 'Kompilacja lokalna. Bez pobierania zaleznosci, bez podmiany plikow gry.'
     if (![string]::IsNullOrWhiteSpace($GamePath)) {
         $game = Find-Game $GamePath

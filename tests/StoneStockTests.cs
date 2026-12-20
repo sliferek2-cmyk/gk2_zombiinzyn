@@ -38,6 +38,7 @@ internal sealed class NeedItemData
 }
 internal sealed class Item
 {
+    public static int CapacityQueries;
     public int Slots;
     public string Filter;
     public Dictionary<string,int> Amounts=new Dictionary<string,int>();
@@ -46,6 +47,7 @@ internal sealed class Item
     /// <summary>Simulate native filter and shared-space capacity in units.</summary>
     public int CanAddItemCountToInventory(ItemDef def,int n,bool slots,Item ignored,bool deep)
     {
+        CapacityQueries++;
         if(Filter!=null && Filter!=def.id)return 0;
         int occupied=0;foreach(int i in Amounts.Values)occupied+=i;
         return Math.Min(n,Math.Max(0,Slots-occupied));
@@ -98,7 +100,30 @@ internal static class StoneStockTests
     private static NeedItemData stone=new NeedItemData("stone_block"), marble=new NeedItemData("marble_block");
     private static bool enabled=true, singlePlayer=true;
     private static StoneStockGuard guard;
-    private static int assertions;
+    private static int assertions, sessionCalls;
+    private static double now=100;
+
+    /// <summary>Advance the deterministic monotonic test clock without waiting in CI.</summary>
+    private static void Advance() { now+=1.01; }
+
+    /// <summary>Count session queries to prove unrelated materials take the cheap path.</summary>
+    private static object Session() { sessionCalls++; return singlePlayer?MainGame.World:null; }
+
+    /// <summary>Exercise cache bounds, route separation, metadata inheritance and session invalidation.</summary>
+    private static void Caches()
+    {
+        Check(NativeMemberCache.Find(typeof(ZombieWgoData),"id")!=null &&
+              Object.ReferenceEquals(NativeMemberCache.Find(typeof(ZombieWgoData),"id"),NativeMemberCache.Find(typeof(ZombieWgoData),"id")),
+            "metadata reused for inherited members");
+        Check(NativeMemberCache.Find(typeof(ZombieWgoData),"absent")==null && NativeMemberCache.Find(typeof(ZombieWgoData),"absent")==null,
+            "missing optional member safely cached");
+        var cache=new StonePauseCache();var world=new object();cache.Session(world);
+        cache.Block("a","stone",now);
+        Check(cache.IsBlocked("a","stone",now+0.99) && !cache.IsBlocked("a","stone",now+1.0),"negative cache expires in one second");
+        Check(!cache.IsBlocked("b","stone",now) && !cache.IsBlocked("a","marble",now),"negative cache isolated by route and item");
+        cache.Session(world);Check(cache.IsBlocked("a","stone",now),"same world keeps negative decision");
+        cache.Session(new object());Check(!cache.IsBlocked("a","stone",now),"world replacement clears negative cache");
+    }
 
     /// <summary>Fail the executable for every broken assertion.</summary>
     private static void Check(bool success,string label)
@@ -178,7 +203,7 @@ internal static class StoneStockTests
     /// <summary>Drive the real guard through a complete two-porter stone/marble transport regression.</summary>
     public static void Main()
     {
-        Policy();
+        Policy(); Caches();
         MainGame.World=new WorldData();MainGame.ZombieSystemData=new ZombieSystemData();GameBalance.Me=new GameBalance();
         var source=Store("quarry",100,null); source.Inventory.Data.Amounts[stone.id]=20;source.Inventory.Data.Amounts[marble.id]=20;
         var target=Store("stone_container",10,stone.id);
@@ -194,7 +219,7 @@ internal static class StoneStockTests
         var b=Porter("b","porter_station_quarry_2",explicitRoute);
         var c=Porter("c","porter_station_other",otherRoute);
         c.porterInventory.Data.Amounts[stone.id]=5;
-        guard=new StoneStockGuard(typeof(StoneStockTests).Assembly,()=>singlePlayer?MainGame.World:null,()=>enabled,Console.WriteLine,s=>{throw new Exception(s);});
+        guard=new StoneStockGuard(typeof(StoneStockTests).Assembly,Session,()=>enabled,Console.WriteLine,s=>{throw new Exception(s);},()=>false,()=>now);
         Hooks();
         target.Inventory.Data.Amounts[stone.id]=3;
         Check(guard.Limit(20,a,stone,source.Inventory)==2,"shared aliases deduplicated and marble-only storage excluded");
@@ -205,6 +230,8 @@ internal static class StoneStockTests
         Check(target.Inventory.Data.Amounts[stone.id]==5,"stone stops at 50%");
         Check(Pickup(a,source,stone,4)==0 && Pickup(a,source,marble,4)==4 && Arrive(a,marbleStock,marble)==4,"next trip carries and unloads marble instead of stone");
         target.Inventory.Data.Amounts[stone.id]=4;
+        Check(guard.Limit(20,a,stone,source.Inventory)==0,"brief negative wait after real consumption");
+        Advance();
         Check(Pickup(a,source,stone,4)==1 && Arrive(a,target,stone)==1,"stone resumes after consumption");
         target.Inventory.Data.Amounts[stone.id]=10;a.porterInventory.Data.Amounts[stone.id]=2;
         Check(guard.Limit(20,a,stone,source.Inventory)==0 && Arrive(a,target,stone)==0 && a.porterInventory.Data.Amounts[stone.id]==2,"full storage does not delete existing stone");
@@ -222,6 +249,25 @@ internal static class StoneStockTests
         var factory=Porter("f","porter_station_conveyor_storage",route);
         Check(guard.Limit(20,factory,stone,source.Inventory)==20,"factory order route untouched");
         a.ZombieType="Quarryman";Check(guard.Limit(20,a,stone,source.Inventory)==20,"unrelated zombie role unchanged");
+        a.ZombieType="Porter";Advance();
+        target.Inventory.Data.Amounts[stone.id]=5;
+        int reads=Item.CapacityQueries, sc=sessionCalls;
+        for(int i=0;i<1000;i++)
+            if(guard.Limit(20,a,marble,source.Inventory)!=20)throw new Exception("non-stone changed");
+        Check(sessionCalls==sc && Item.CapacityQueries==reads,"1000 marble reads: zero session or capacity reads");
+        for(int i=0;i<1000;i++)
+            if(guard.Limit(20,a,stone,source.Inventory)!=0)throw new Exception("blocked stone dispatched");
+        int nativeScans=Item.CapacityQueries-reads;
+        Check(nativeScans==2,"1000 blocked stone reads: only one two-inventory scan");
+        Console.WriteLine("PERF: blocked 1000 calls -> "+nativeScans+" native capacity queries (vs 2000 without negative cache)");
+        target.Inventory.Data.Amounts[stone.id]=0;
+        Advance();
+        Check(guard.Limit(20,a,stone,source.Inventory)==5,"negative cache expires and pickup resumes");
+        target.Inventory.Data.Amounts[stone.id]=5;
+        Check(guard.Limit(20,a,stone,source.Inventory)==0,"positive allowance never cached; immediate recheck after inventory change");
+        Advance();target.Inventory.Data.Amounts[stone.id]=0;
+        Check(guard.Limit(20,a,stone,target.Inventory)==0 && guard.Limit(20,a,stone,source.Inventory)==5,
+            "self-source refusal does not block a valid source");
         Console.WriteLine("PASS: "+assertions+" assertions");
     }
 }

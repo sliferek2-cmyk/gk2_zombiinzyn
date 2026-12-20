@@ -1,12 +1,85 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 
 namespace GK2.ZombieEngineer
 {
+
+    /// <summary>Cache CLR metadata, including missing members; never cache mutable game values.</summary>
+    internal static class NativeMemberCache
+    {
+        private const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        private static readonly Dictionary<Type, Dictionary<string, MemberInfo>> Members = new Dictionary<Type, Dictionary<string, MemberInfo>>();
+        private static readonly object Gate = new object();
+        private static int entries;
+
+        /// <summary>Resolve once per runtime type and member name. Missing optional members are cached too.</summary>
+        internal static MemberInfo Find(Type type, string name)
+        {
+            if (type == null || String.IsNullOrEmpty(name)) return null;
+            lock (Gate)
+            {
+                Dictionary<string, MemberInfo> names;
+                MemberInfo member;
+                if (Members.TryGetValue(type, out names) && names.TryGetValue(name, out member)) return member;
+                member = Locate(type, name);
+                if (entries >= 4096) { Members.Clear(); entries = 0; names = null; }
+                if (names == null) { names = new Dictionary<string, MemberInfo>(StringComparer.Ordinal); Members[type] = names; }
+                names[name] = member; entries++;
+                return member;
+            }
+        }
+
+        /// <summary>Preserve the dashboard's property-first lookup, including inherited private members.</summary>
+        private static MemberInfo Locate(Type type, string name)
+        {
+            for (Type t = type; t != null; t = t.BaseType)
+            {
+                PropertyInfo p = t.GetProperty(name, Flags);
+                if (p != null && p.GetIndexParameters().Length == 0 && p.GetGetMethod(true) != null) return p;
+                FieldInfo f = t.GetField(name, Flags);
+                if (f != null) return f;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Only remember negative dispatch decisions briefly; positive allowances are never cached.</summary>
+    internal sealed class StonePauseCache
+    {
+        private readonly Dictionary<string, Dictionary<string, double>> blocked = new Dictionary<string, Dictionary<string, double>>(StringComparer.Ordinal);
+        private object world;
+        private int entries;
+
+        /// <summary>Invalidate immediately when the loaded world changes.</summary>
+        internal void Session(object current)
+        {
+            if (ReferenceEquals(world, current)) return;
+            world = current; blocked.Clear(); entries = 0;
+        }
+
+        /// <summary>Return a still-valid negative decision for this destination route and item.</summary>
+        internal bool IsBlocked(string station, string item, double now)
+        {
+            Dictionary<string, double> items; double due;
+            return blocked.TryGetValue(station, out items) && items.TryGetValue(item, out due) && now < due;
+        }
+
+        /// <summary>Wait at most one second before rechecking a route that cannot accept new stone.</summary>
+        internal void Block(string station, string item, double now)
+        {
+            if (entries >= 256) { blocked.Clear(); entries = 0; }
+            Dictionary<string, double> items;
+            if (!blocked.TryGetValue(station, out items)) { items = new Dictionary<string, double>(StringComparer.Ordinal); blocked[station] = items; }
+            if (!items.ContainsKey(item)) entries++;
+            items[item] = now + 1.0;
+        }
+    }
+
     /// <summary>Hard ceiling for new stone deliveries; never restrict unloading cargo already in transit.</summary>
     internal static class StoneStockPolicy
     {
@@ -15,14 +88,30 @@ namespace GK2.ZombieEngineer
         /// <summary>Match unprocessed stone cargo by native ID and size, not translated names or marble.</summary>
         internal static bool IsCargo(string id, string size)
         {
-            if (String.IsNullOrEmpty(id)) return false;
-            string normalized = id.ToLowerInvariant();
-            if (normalized.IndexOf("marble", StringComparison.Ordinal) >= 0) return false;
-            if (normalized == "stone" || normalized == "stones") return true;
-            if (size != "Big") return false;
-            foreach (string part in normalized.Split('_', '-'))
-                if (part == "stone" || part == "stones") return true;
+            return MightBeCargo(id) && (size == "Big" || ExactStone(id));
+        }
+
+        /// <summary>Fast prefilter for native source reads; reject other items before touching the world or item definition.</summary>
+        internal static bool MightBeCargo(string id)
+        {
+            if (String.IsNullOrEmpty(id) || id.IndexOf("stone", StringComparison.OrdinalIgnoreCase) < 0 ||
+                id.IndexOf("marble", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+            for (int i = 0; i < id.Length; )
+            {
+                int end = i;
+                while (end < id.Length && id[end] != '_' && id[end] != '-') end++;
+                int len = end - i;
+                if ((len == 5 && String.Compare(id, i, "stone", 0, 5, StringComparison.OrdinalIgnoreCase) == 0) ||
+                    (len == 6 && String.Compare(id, i, "stones", 0, 6, StringComparison.OrdinalIgnoreCase) == 0)) return true;
+                i = end + 1;
+            }
             return false;
+        }
+
+        /// <summary>Recognize exact raw stone IDs independently of native size.</summary>
+        private static bool ExactStone(string id)
+        {
+            return String.Equals(id, "stone", StringComparison.OrdinalIgnoreCase) || String.Equals(id, "stones", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Cap at floor(50% of native stone capacity), less stored and reserved units.</summary>
@@ -45,6 +134,19 @@ namespace GK2.ZombieEngineer
         private readonly Func<object> session;
         private readonly Func<bool> enabled;
         private readonly Action<string> log, warn;
+        private readonly Func<bool> diagnostics;
+        private readonly Func<double> clock;
+        private readonly StonePauseCache pauses = new StonePauseCache();
+        private long profileCalls, profileScans, profileHits, profileTicks;
+        private double nextProfile;
+        private readonly HashSet<object> seen = new HashSet<object>(new ReferenceIdentity());
+
+        /// <summary>Object identity, never game-defined equality.</summary>
+        private sealed class ReferenceIdentity : IEqualityComparer<object>
+        {
+            public new bool Equals(object a, object b) { return ReferenceEquals(a,b); }
+            public int GetHashCode(object value) { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(value); }
+        }
         private readonly Type balanceType, mainType;
         private readonly ConstructorInfo multiCtor;
         private readonly MethodInfo getStation, getWgo, getZone, count, capacity, getZombie, take, fill;
@@ -55,9 +157,11 @@ namespace GK2.ZombieEngineer
         internal bool Ready { get; private set; }
 
         /// <summary>Verify the same version-specific API used by vanilla unloading before installing hooks.</summary>
-        internal StoneStockGuard(Assembly game, Func<object> session, Func<bool> enabled, Action<string> log, Action<string> warn)
+        internal StoneStockGuard(Assembly game, Func<object> session, Func<bool> enabled, Action<string> log, Action<string> warn, Func<bool> diagnostics = null, Func<double> clock = null)
         {
             this.session = session; this.enabled = enabled; this.log = log; this.warn = warn;
+            this.diagnostics = diagnostics ?? (() => false);
+            this.clock = clock ?? (() => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency);
             mainType = game.GetType("MainGame", true);
             balanceType = game.GetType("GameBalance", true);
             Type station = game.GetType("PorterStationDef", true), zombie = game.GetType("ZombieWgoData", true);
@@ -107,13 +211,8 @@ namespace GK2.ZombieEngineer
         /// <summary>Locate a required field/property including private inherited members.</summary>
         private static MemberInfo Require(Type type, string name)
         {
-            for (Type t = type; t != null; t = t.BaseType)
-            {
-                FieldInfo f = t.GetField(name, Api | BindingFlags.DeclaredOnly);
-                if (f != null) return f;
-                PropertyInfo p = t.GetProperty(name, Api | BindingFlags.DeclaredOnly);
-                if (p != null && p.GetIndexParameters().Length == 0) return p;
-            }
+            MemberInfo m = NativeMemberCache.Find(type, name);
+            if (m != null) return m;
             throw new MissingMemberException(type.FullName, name);
         }
 
@@ -150,7 +249,7 @@ namespace GK2.ZombieEngineer
         {
             Ready = false;
             try { if (harmony != null) harmony.UnpatchSelf(); }
-            finally { if (ReferenceEquals(active, this)) active = null; harmony = null; last.Clear(); lastWorld = null; }
+            finally { if (ReferenceEquals(active, this)) active = null; harmony = null; last.Clear(); lastWorld = null; pauses.Session(null); seen.Clear(); }
         }
 
         /// <summary>Clamp both vanilla pickup branches, including the big-item loop that bypasses PorterAddTakenItems.</summary>
@@ -258,24 +357,28 @@ namespace GK2.ZombieEngineer
         private long Incoming(object world, object balance, object zombie, string id, List<object> roots)
         {
             long sum = Stored(Read(Read(zombie, "porterInventory"), "Data"), id);
-            var seen = new List<object> {zombie};
+            seen.Clear(); seen.Add(zombie);
             object system = Read(mainType, "ZombieSystemData");
             IEnumerable ids = Read(system, "zombieOnSceneWgoIds") as IEnumerable;
             if (ids == null) throw new InvalidOperationException("Native zombie registry missing.");
-            foreach (object guid in ids)
+            try
             {
-                object other = getZombie.Invoke(system, new[] {guid});
-                if (other == null || HasRoot(seen, other) || Convert.ToString(Read(other, "ZombieType")) != "Porter") continue;
-                seen.Add(other);
-                int carried = Stored(Read(Read(other, "porterInventory"), "Data"), id);
-                if (carried > 0 && Overlap(roots, Route(world, balance, other))) sum += carried;
+                foreach (object guid in ids)
+                {
+                    object other = getZombie.Invoke(system, new[] {guid});
+                    if (other == null || !seen.Add(other) || Convert.ToString(Read(other, "ZombieType")) != "Porter") continue;
+                    int carried = Stored(Read(Read(other, "porterInventory"), "Data"), id);
+                    if (carried > 0 && Overlap(roots, Route(world, balance, other))) sum += carried;
+                }
+                return sum;
             }
-            return sum;
+            finally { seen.Clear(); }
         }
 
         /// <summary>Keep diagnostics per route/item, including stops, without logging on every native tick.</summary>
         private void Decision(object world, object zombie, string id, long stored, long free, long incoming, int send)
         {
+            if (!diagnostics()) return;
             if (!ReferenceEquals(world, lastWorld)) { last.Clear(); lastWorld = world; }
             string key = Convert.ToString(Read(Read(zombie, "AttachedWgoData"), "id")) + "|" + id;
             string message = "StoneStock: stacja=" + key + " stan=" + stored + " wolne=" + free + " w_drodze=" + incoming + " pobierz=" + send + " limit=50%";
@@ -286,17 +389,35 @@ namespace GK2.ZombieEngineer
             log(message);
         }
 
+        /// <summary>Emit opt-in aggregate timings at most every 15 seconds instead of timing every non-stone item.</summary>
+        private void Profile(long started, bool scan, bool hit)
+        {
+            if (started == 0) return;
+            profileCalls++; if (scan) profileScans++; if (hit) profileHits++;
+            profileTicks += Stopwatch.GetTimestamp() - started;
+            double now = clock();
+            if (nextProfile == 0) { nextProfile = now + 15; return; }
+            if (now < nextProfile) return;
+            log("StoneStock perf: calls=" + profileCalls + " scans=" + profileScans + " blocked_cache_hits=" + profileHits +
+                " total_ms=" + (profileTicks * 1000.0 / Stopwatch.Frequency).ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+            nextProfile = now + 15; profileCalls = profileScans = profileHits = profileTicks = 0;
+        }
+
         /// <summary>Limit new raw stone only; preserve all other cargo, native movement and the destination's normal unload.</summary>
         internal int Limit(int original, object zombie, object need, object source)
         {
             if (original <= 0) return original;
-            bool scoped = false;
+            bool scoped = false, scan = false, hit = false;
+            long started = 0;
             try
             {
                 if (!enabled()) return original;
-                object world = session();
-                if (world == null) return original;
                 string id = Read(need, "id") as string;
+                if (!StoneStockPolicy.MightBeCargo(id)) return original;
+                if (diagnostics()) started = Stopwatch.GetTimestamp();
+                object world = session();
+                if (world == null) { pauses.Session(null); return original; }
+                pauses.Session(world);
                 object def = Read(need, "ItemDef");
                 if (def == null || !StoneStockPolicy.IsCargo(id, Convert.ToString(Read(def, "itemSize")))) return original;
                 if (Convert.ToString(Read(zombie, "ZombieType")) != "Porter") return original;
@@ -304,14 +425,20 @@ namespace GK2.ZombieEngineer
                 if (String.IsNullOrEmpty(station) || !station.StartsWith("porter_station", StringComparison.Ordinal)
                     || station == "porter_station_conveyor_storage") return original;
                 scoped = true;
+                double now = clock();
+                if (pauses.IsBlocked(station, id, now)) { hit = true; return 0; }
+                scan = true;
                 object balance = Read(balanceType, "Me");
                 if (balance == null) return 0;
                 List<object> roots = Route(world, balance, zombie);
-                if (roots == null || roots.Count == 0 || source == null || HasRoot(roots, Read(source, "Data"))) return 0;
+                if (roots == null || roots.Count == 0) { pauses.Block(station, id, now); return 0; }
+                // A source-specific refusal must not block other sources on this route.
+                if (source == null || HasRoot(roots, Read(source, "Data"))) return 0;
                 long stored = 0, free = 0;
                 foreach (object root in roots) { stored += Stored(root, id); free += Free(root, def); }
                 long incoming = StoneStockPolicy.Allowance(original, stored, free, 0) > 0 ? Incoming(world, balance, zombie, id, roots) : 0;
                 int send = StoneStockPolicy.Allowance(original, stored, free, incoming);
+                if (send == 0) pauses.Block(station, id, now);
                 Decision(world, zombie, id, stored, free, incoming, send);
                 return send;
             }
@@ -320,6 +447,7 @@ namespace GK2.ZombieEngineer
                 if (!reportedError) { reportedError = true; warn("StoneStock: " + ex); }
                 return scoped ? 0 : original;
             }
+            finally { try { Profile(started, scan, hit); } catch { /* Diagnostics must not change vanilla transport. */ } }
         }
     }
 }
