@@ -1,4 +1,13 @@
-# GK2 Zombie Engineer 0.4.2 alpha
+# GK2 Zombie Engineer 0.4.3 alpha
+
+## 0.4.3 alpha – płynność gry
+
+- Niezwiązane z kamieniem odczyty tragarzy nie wykonują kontroli sesji ani pojemności. Powtarzające się odmowy dla kamienia na tej samej trasie mają maksymalnie sekundowy czas oczekiwania. Każda dodatnia decyzja natychmiast odczytuje aktualny magazyn i rezerwacje; zmiana świata usuwa oczekujące odmowy.
+- Przy zamkniętym F9 i braku wolnego tragarza pomijamy kosztowne planowanie nowych kursów po skrzyniach. Aktywne kursy są nadal obsługiwane, a otwarty panel zachowuje pełne wskazówki. Opcjonalny typ InputSystem i nazwa klawisza nie są ponownie wyszukiwane w każdej klatce.
+- Analiza F9 i kontroler kamienia współdzielą ograniczony cache metadanych CLR, również dla brakujących opcjonalnych pól. Cache nie przechowuje stanów magazynów, receptur ani obiektów świata.
+- Opcjonalne `[Analysis] PerformanceDiagnostics = true` w konfiguracji F9 zapisuje agregaty czasu odświeżania F9 i kontroli kamienia co 15 sekund oraz decyzje o kamieniu. Domyślnie wyłączone, aby ograniczyć I/O logu. Dotychczasowy interwał odświeżania i reguły transportu pozostają bez zmian.
+- Test regresji 1000 odczytów kamienia przy osiągniętym limicie sprawdza liczbę wywołań natywnej pojemności; 1000 odczytów marmuru nie może wywoływać analizy sesji ani pojemności kamienia. To pomiar liczby operacji na atrapach, nie pomiar FPS.
+
 
 ## 0.4.2 alpha – limit kamienia w transporcie
 

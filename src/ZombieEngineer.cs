@@ -12,13 +12,16 @@ using HarmonyLib;
 
 namespace GK2.ZombieEngineer
 {
-    [BepInPlugin("pl.gk2.zombieengineer", "Zombie Engineer", "0.4.2")]
+    [BepInPlugin("pl.gk2.zombieengineer", "Zombie Engineer", "0.4.3")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
         const string ExpectedSha = "7f8170ceee77ca3750aae1532a989f696742ecccb16491090dffb3f52099dfa4";
         const BindingFlags Members = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
         ConfigEntry<bool> modEnabled;
-        ConfigEntry<bool> stoneStockEnabled;
+        ConfigEntry<bool> stoneStockEnabled, performanceDiagnostics;
+        long refreshProfileTicks, refreshLongest;
+        int refreshProfileCount;
+        float nextRefreshProfile;
         StoneStockGuard stoneStock;
 
         /// <summary>Install the native stone guard independently of selected engineer and dispatch jobs.</summary>
@@ -27,7 +30,8 @@ namespace GK2.ZombieEngineer
             try {
                 stoneStock = new StoneStockGuard(game, Session,
                     () => ready && modEnabled.Value && stoneStockEnabled.Value && System.Threading.Thread.CurrentThread.ManagedThreadId == mainThread,
-                    message => Logger.LogInfo("ZombieEngineer " + message), message => Logger.LogWarning("ZombieEngineer " + message));
+                    message => Logger.LogInfo("ZombieEngineer " + message), message => Logger.LogWarning("ZombieEngineer " + message),
+                    () => performanceDiagnostics.Value);
                 stoneStock.Install();
             } catch (Exception ex) { Warn("stone stock unavailable", ex); }
         }
@@ -56,6 +60,10 @@ namespace GK2.ZombieEngineer
         Type mainType, networkType, systemType, zombieType, guidType, craftType;
         MethodInfo getZombie;
         bool ready, open, oldInput = true;
+        Type keyboardType;
+        float nextKeyboardProbe;
+        string keyboardKey;
+        KeyCode keyboardKeyCode;
         float next, sampledAt;
         object world;
         string engineerId = "", error = "", stockInfo = "", selectedZone = "";
@@ -129,6 +137,7 @@ namespace GK2.ZombieEngineer
             savedEngineer = Config.Bind("Engineer", "SelectedId", "", "Last selected registered zombie ID; restored only on an exact registry match.");
             deliveries = Config.Bind("Engineer", "Deliveries", true, "Allow idle supplier station caretakers to deliver missing ingredients while an engineer is assigned.");
             porterDeliveries = Config.Bind("Engineer", "PorterDeliveries", true, "Allow idle porters to fetch missing ingredients from chests in other zones of the same scene.");
+            performanceDiagnostics = Config.Bind("Analysis", "PerformanceDiagnostics", false, "Log aggregate F9/stone timings every 15 seconds and stone decisions; disabled by default.");
             stoneStockEnabled = Config.Bind("Engineer", "LimitStoneStock", true, "Limit new native stone deliveries to 50% of destination capacity, including incoming backpacks.");
             BindLeaves();
             notifications = Config.Bind("Engineer", "Notifications", true, "Show advisory notifications during single-player gameplay.");
@@ -152,7 +161,7 @@ namespace GK2.ZombieEngineer
                 if (getZombie == null || getZombie.ReturnType != zombieType || Find(systemType, "zombieOnSceneWgoIds") == null || Find(mainType, "ZombieSystemData") == null || networkType == null)
                     throw new MissingMemberException("Zombie registry or single-player guard API");
                 ready = true;
-                Logger.LogInfo("Zombie Engineer 0.4.2 alpha: F9, registry validated.");
+                Logger.LogInfo("Zombie Engineer 0.4.3 alpha: F9, registry validated.");
                 mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
                 if (observeStart.Value) InstallProbe(game);
                 InstallStoneStock(game);
@@ -229,15 +238,8 @@ namespace GK2.ZombieEngineer
             string key="start:"+w.Role+":"+w.StartBefore+":"+w.StartStatus+":"+w.F6StartBlock;
             if(diagnostic.Count<200&&diagnostic.Add(key)) Logger.LogInfo("ZombieEngineer start status role="+w.Role+"; before="+w.StartBefore+"; after="+w.StartStatus+"; f6="+w.F6StartBlock);
         }
-        static MemberInfo Find(Type type, string name)
-        {
-            for (Type t = type; t != null; t = t.BaseType) {
-                PropertyInfo p = t.GetProperty(name, Members);
-                if (p != null && p.GetIndexParameters().Length == 0 && p.GetGetMethod(true) != null) return p;
-                FieldInfo f = t.GetField(name, Members); if (f != null) return f;
-            }
-            return null;
-        }
+        /// <summary>Reuse metadata lookups for the dashboard's repeated native reads.</summary>
+        static MemberInfo Find(Type type, string name) { return NativeMemberCache.Find(type, name); }
         static object Read(object target, string name)
         {
             if (target == null) return null;
@@ -294,12 +296,24 @@ namespace GK2.ZombieEngineer
             if (player == null || String.IsNullOrEmpty(Text(Read(player, "currentGameSceneId")))) return null;
             return Read(Read(main, "GameSave"), "WorldData");
         }
+        /// <summary>Read the current key state every frame, but resolve the optional InputSystem type and key name only when needed.</summary>
         bool KeyPressed()
         {
-            if (oldInput) { try { if (Input.GetKeyDown(hotkey.Value)) return true; } catch { oldInput = false; } }
+            KeyCode key = hotkey.Value;
+            if (oldInput) { try { if (Input.GetKeyDown(key)) return true; } catch { oldInput = false; } }
             try {
-                Type keyboard = Type.GetType("UnityEngine.InputSystem.Keyboard, Unity.InputSystem");
-                return Flag(Safe(Safe(Safe(keyboard, "current"), hotkey.Value.ToString().ToLowerInvariant() + "Key"), "wasPressedThisFrame")) == true;
+                if (keyboardType == null) {
+                    float now = Time.realtimeSinceStartup;
+                    if (now < nextKeyboardProbe) return false;
+                    nextKeyboardProbe = now + 5f;
+                    keyboardType = Type.GetType("UnityEngine.InputSystem.Keyboard, Unity.InputSystem");
+                    if (keyboardType == null) return false;
+                }
+                if (keyboardKey == null || keyboardKeyCode != key) {
+                    keyboardKeyCode = key;
+                    keyboardKey = key.ToString().ToLowerInvariant() + "Key";
+                }
+                return Flag(Safe(Safe(Safe(keyboardType, "current"), keyboardKey), "wasPressedThisFrame")) == true;
             } catch { return false; }
         }
         void Reset(bool clearEngineer)
@@ -348,12 +362,32 @@ namespace GK2.ZombieEngineer
                 if (!Monitoring) { alertUntil = 0f; history.Clear(); startReadings.Clear(); return; }
                 if (!notifications.Value) alertUntil = 0f;
                 if (Time.realtimeSinceStartup < next) return;
-                Refresh(active);
+                RefreshProfiled(active);
                 error = "";
                 UpdateAlerts();
             } catch (Exception ex) {
                 workers.Clear(); limits.Clear(); history.Clear(); startReadings.Clear(); ClearAlerts(); sampledAt = 0f; next = Time.realtimeSinceStartup + 5f;
                 error = "Raport niedostępny: błąd odczytu. Sprawdź log."; Warn("refresh", ex);
+            }
+        }
+        /// <summary>Measure the existing dashboard refresh only when diagnostics are explicitly enabled.</summary>
+        void RefreshProfiled(object active)
+        {
+            if (!performanceDiagnostics.Value) { Refresh(active); return; }
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { Refresh(active); }
+            finally {
+                long ticks = System.Diagnostics.Stopwatch.GetTimestamp() - start;
+                refreshProfileCount++; refreshProfileTicks += ticks; refreshLongest = Math.Max(refreshLongest, ticks);
+                float now = Time.realtimeSinceStartup;
+                if (nextRefreshProfile == 0f) nextRefreshProfile = now + 15f;
+                else if (now >= nextRefreshProfile) {
+                    double factor = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    Logger.LogInfo("ZombieEngineer F9 perf: refreshes=" + refreshProfileCount + " workers=" + workers.Count +
+                        " avg_ms=" + (refreshProfileTicks * factor / refreshProfileCount).ToString("F2") +
+                        " max_ms=" + (refreshLongest * factor).ToString("F2"));
+                    refreshProfileCount = 0; refreshProfileTicks = refreshLongest = 0; nextRefreshProfile = now + 15f;
+                }
             }
         }
         string GuidId(object guid)
@@ -1083,7 +1117,7 @@ namespace GK2.ZombieEngineer
                 float scale=Mathf.Min(Mathf.Clamp(pref,.65f,1.8f),Mathf.Min((Screen.width-16f)/1120f,(Screen.height-16f)/780f)); if(scale<=0f) return;
                 GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1120f*scale)/2f,(Screen.height-780f*scale)/2f,0),Quaternion.identity,new Vector3(scale,scale,1f));
                 GUILayout.BeginArea(new Rect(0,0,1120,780),panelStyle);
-                GUILayout.BeginHorizontal(); GUILayout.Label(new GUIContent("GILDIA / ZOMBIE INŻYNIER  •  0.4.2 alpha",gearIcon),titleStyle,GUILayout.ExpandWidth(true));
+                GUILayout.BeginHorizontal(); GUILayout.Label(new GUIContent("GILDIA / ZOMBIE INŻYNIER  •  0.4.3 alpha",gearIcon),titleStyle,GUILayout.ExpandWidth(true));
                 if(Btn("−",GUILayout.Width(35))) panelScale.Value=Mathf.Max(.65f,scale-.1f);
                 if(Btn("+",GUILayout.Width(35))) panelScale.Value=Mathf.Min(1.8f,scale+.1f);
                 bool close=Btn("Zamknij F9",GUILayout.Width(130)); GUILayout.EndHorizontal();

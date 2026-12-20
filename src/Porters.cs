@@ -454,10 +454,13 @@ namespace GK2.ZombieEngineer
                 }
                 if(!DispatchEnabled || !porterDeliveries.Value) return;
                 var idle=workers.Where(IdlePorter).ToList();
+                // With no available courier, a closed panel has no reason to scan chests for advisory messages.
+                if (!NativePerformancePolicy.ShouldPlan(open,idle.Count)) return;
                 foreach(Worker w in workers.Where(EligibleProducer)) {
                     foreach(Ingredient i in Shortages(w)) {
                         PlanPorter(w,i,idle);
                         idle.RemoveAll(x=>porterRuns.ContainsKey(x.Zombie));
+                        if (!NativePerformancePolicy.ShouldPlan(open,idle.Count)) return;
                     }
                 }
             } catch(Exception ex) { Warn("porter planning",ex); }

@@ -1,4 +1,4 @@
-# Testy Zombie Engineer 0.4.2 alpha
+# Testy Zombie Engineer 0.4.3 alpha
 
 ## Automatyczne sprawdzenia poza grą
 
@@ -84,3 +84,10 @@ Na czas tej części wyłącz **Tragarze między strefami**.
 6. Sprawdź `LogOutput.log`: start StoneStock oraz decyzje z rzeczywistym ID kamienia. Brak zgodności API/IL nie może zmienić innych funkcji F9.
 
 Test wykonywalny na atrapach API: `tests/StoneStockTests.cs` i workflow `.github/workflows/stone-stock-tests.yml`. Wymagana oddzielna próba w grze.
+
+## Regresja wydajności 0.4.3
+
+1. Na tej samej kopii zapisu porównaj płynność z 0.4.2 i 0.4.3 przy zamkniętym F9, składzie kamienia powyżej 50% i wielu tragarzach; porównaj również otwarte F9.
+2. Włącz opcjonalnie `[Analysis] PerformanceDiagnostics = true`. Po 30–60 sekundach sprawdź `ZombieEngineer StoneStock perf` (calls, scans, blocked_cache_hits, total_ms) oraz `ZombieEngineer F9 perf` (avg_ms, max_ms). Po próbie wyłącz diagnostykę.
+3. Po zużyciu kamienia dostawa może wznowić się do sekundy później, ale nie może przekroczyć 50% wskutek cache dodatnich decyzji. Marmur i pozostałe towary bez zmian.
+4. Zmień zapis, upewnij się, że nie pozostały decyzje poprzedniego świata.
