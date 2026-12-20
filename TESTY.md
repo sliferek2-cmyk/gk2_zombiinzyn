@@ -1,4 +1,4 @@
-# Testy Zombie Engineer 0.4.3 alpha
+# Testy Zombie Engineer 0.4.4 alpha
 
 ## Automatyczne sprawdzenia poza grą
 
@@ -91,3 +91,11 @@ Test wykonywalny na atrapach API: `tests/StoneStockTests.cs` i workflow `.github
 2. Włącz opcjonalnie `[Analysis] PerformanceDiagnostics = true`. Po 30–60 sekundach sprawdź `ZombieEngineer StoneStock perf` (calls, scans, blocked_cache_hits, total_ms) oraz `ZombieEngineer F9 perf` (avg_ms, max_ms). Po próbie wyłącz diagnostykę.
 3. Po zużyciu kamienia dostawa może wznowić się do sekundy później, ale nie może przekroczyć 50% wskutek cache dodatnich decyzji. Marmur i pozostałe towary bez zmian.
 4. Zmień zapis, upewnij się, że nie pozostały decyzje poprzedniego świata.
+
+## 0.4.4 – niebieskie kryształy na bagnach
+
+1. Na kopii zapisu po ukończeniu misji bogini: F9 → Nadwyżki → Niebieskie kryształy. Wyznacz inżyniera, przygotuj wspólną skrzynię i ustaw limit F6 na 100. Włącz funkcję przed dniem Zazdrości; kryształy nie powinny pojawić się wcześniej.
+2. W dniu Zazdrości sprawdź, czy rzeczywisty stos zniknął z bagna oraz czy w skrzyniach przybyły dokładnie istniejące sztuki (do 4). Po zamknięciu F9 funkcja działa w tle bez zmiany zadania inżyniera. Sprawdź log `ZombieEngineer Crystal`. Jeżeli gra używa innego obiektu, log wskaże brak potwierdzenia; nie wolno uznać samego wykrycia kandydata za zbiór.
+3. Powtórz z miejscem tylko na 3 sztuki, osiągniętym limitem F6, bez misji odblokowującej, w pauzie i po wyłączeniu funkcji. Stos powinien pozostać.
+4. Zapisz/wczytaj, sprawdź że zebrany stos nie pojawia się ponownie tego samego dnia, odczekaj tydzień do kolejnego naturalnego stosu. Ręcznie upuszczone kryształy nie powinny być zabierane.
+5. CI `.github/workflows/crystal-tests.yml` kompiluje rzeczywisty plik kolektora z modelami API i sprawdza transfer istniejącego stosu, dwa tygodnie, limit produktu i grupy, pełną skrzynię oraz pomijanie zrzutu gracza. Nie zastępuje testu Work/Craft w Unity.

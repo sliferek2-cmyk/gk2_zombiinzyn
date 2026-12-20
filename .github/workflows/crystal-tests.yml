@@ -1,0 +1,29 @@
+name: Weekly crystal collector
+on:
+  push:
+    paths:
+      - 'src/Crystals.cs'
+      - 'src/CrystalPolicy.cs'
+      - 'tests/CrystalTests.cs'
+      - '.github/workflows/crystal-tests.yml'
+  pull_request:
+    paths:
+      - 'src/Crystals.cs'
+      - 'src/CrystalPolicy.cs'
+      - 'tests/CrystalTests.cs'
+      - '.github/workflows/crystal-tests.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile production collector with native API model and run weekly regression
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /target:exe /langversion:5 /codepage:65001 /out:CrystalTests.exe src\CrystalPolicy.cs src\Crystals.cs tests\CrystalTests.cs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\CrystalTests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

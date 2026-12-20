@@ -12,7 +12,7 @@ using HarmonyLib;
 
 namespace GK2.ZombieEngineer
 {
-    [BepInPlugin("pl.gk2.zombieengineer", "Zombie Engineer", "0.4.3")]
+    [BepInPlugin("pl.gk2.zombieengineer", "Zombie Engineer", "0.4.4")]
     public sealed partial class Plugin : BaseUnityPlugin
     {
         const string ExpectedSha = "7f8170ceee77ca3750aae1532a989f696742ecccb16491090dffb3f52099dfa4";
@@ -140,6 +140,7 @@ namespace GK2.ZombieEngineer
             performanceDiagnostics = Config.Bind("Analysis", "PerformanceDiagnostics", false, "Log aggregate F9/stone timings every 15 seconds and stone decisions; disabled by default.");
             stoneStockEnabled = Config.Bind("Engineer", "LimitStoneStock", true, "Limit new native stone deliveries to 50% of destination capacity, including incoming backpacks.");
             BindLeaves();
+            BindCrystals();
             notifications = Config.Bind("Engineer", "Notifications", true, "Show advisory notifications during single-player gameplay.");
             alertInterval = Config.Bind("Engineer", "NotificationIntervalSeconds", 45f, "Minimum gap between notifications (15-300 s).");
             sustained = Config.Bind("Analysis", "PersistentSeconds", 20f, "Observed continuous state before persistent warning (10-120 s).");
@@ -161,7 +162,7 @@ namespace GK2.ZombieEngineer
                 if (getZombie == null || getZombie.ReturnType != zombieType || Find(systemType, "zombieOnSceneWgoIds") == null || Find(mainType, "ZombieSystemData") == null || networkType == null)
                     throw new MissingMemberException("Zombie registry or single-player guard API");
                 ready = true;
-                Logger.LogInfo("Zombie Engineer 0.4.3 alpha: F9, registry validated.");
+                Logger.LogInfo("Zombie Engineer 0.4.4 alpha: F9, registry validated.");
                 mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
                 if (observeStart.Value) InstallProbe(game);
                 InstallStoneStock(game);
@@ -318,7 +319,7 @@ namespace GK2.ZombieEngineer
         }
         void Reset(bool clearEngineer)
         {
-            ResetDeliveries(); ResetLeaves();
+            ResetDeliveries(); ResetLeaves(); ResetCrystals();
             workers.Clear(); limits.Clear(); history.Clear(); zoneSnapshots.Clear(); stationSnapshots.Clear(); startReadings.Clear(); world = null; sampledAt = 0f; next = 0f; unresolved = 0;
             ClearAlerts(); expandedIssue = ""; pendingIssue = null;
             if (clearEngineer) { engineerId = ""; selectedZone = ""; engineerQuery = ""; idleFilter = false; showWorkerIds = false; rosterSort = RosterSort.Name; selectionNotice = ""; }
@@ -359,6 +360,7 @@ namespace GK2.ZombieEngineer
                     // The ID is only a candidate until it appears in the current registry.
                     engineerId = savedEngineer.Value ?? "";
                 }
+                RefreshCrystals();
                 if (!Monitoring) { alertUntil = 0f; history.Clear(); startReadings.Clear(); return; }
                 if (!notifications.Value) alertUntil = 0f;
                 if (Time.realtimeSinceStartup < next) return;
@@ -1117,7 +1119,7 @@ namespace GK2.ZombieEngineer
                 float scale=Mathf.Min(Mathf.Clamp(pref,.65f,1.8f),Mathf.Min((Screen.width-16f)/1120f,(Screen.height-16f)/780f)); if(scale<=0f) return;
                 GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1120f*scale)/2f,(Screen.height-780f*scale)/2f,0),Quaternion.identity,new Vector3(scale,scale,1f));
                 GUILayout.BeginArea(new Rect(0,0,1120,780),panelStyle);
-                GUILayout.BeginHorizontal(); GUILayout.Label(new GUIContent("GILDIA / ZOMBIE INŻYNIER  •  0.4.3 alpha",gearIcon),titleStyle,GUILayout.ExpandWidth(true));
+                GUILayout.BeginHorizontal(); GUILayout.Label(new GUIContent("GILDIA / ZOMBIE INŻYNIER  •  0.4.4 alpha",gearIcon),titleStyle,GUILayout.ExpandWidth(true));
                 if(Btn("−",GUILayout.Width(35))) panelScale.Value=Mathf.Max(.65f,scale-.1f);
                 if(Btn("+",GUILayout.Width(35))) panelScale.Value=Mathf.Min(1.8f,scale+.1f);
                 bool close=Btn("Zamknij F9",GUILayout.Width(130)); GUILayout.EndHorizontal();

@@ -376,6 +376,7 @@ namespace GK2.ZombieEngineer
         static string CapText(int? n) { return !n.HasValue?"—":n.Value==0?"STOP":n.Value.ToString(); }
         void DrawLeaves()
         {
+            DrawCrystals();
             GUILayout.BeginVertical(cardStyle);
             GUILayout.BeginHorizontal();
             Header("Automatyczne przetwarzanie nadwyżek");

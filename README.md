@@ -1,4 +1,8 @@
-# GK2 Zombie Engineer 0.4.3 alpha
+# GK2 Zombie Engineer 0.4.4 alpha
+
+## 0.4.4 alpha – tygodniowe kryształy
+
+F9 → **Nadwyżki → Niebieskie kryształy**. Wybierz inżyniera i zaznacz zbiór (domyślnie wyłączony). Mod odczytuje natywny dzień Zazdrości z `ConstDef.Get("day_envy")`, identyfikuje niebieski kryształ po dokładnej nazwie/ID z rzeczywistego katalogu i sprawdza istniejący stos na bagnach. W razie braku jednoznacznego ID ustaw `[Engineer] BlueCrystalItemId` na potwierdzony ID z F6. Odkłada wyłącznie realne przedmioty do wspólnych skrzyń, preferując strefę inżyniera; uwzględnia limit grupy i produktu F6 oraz pojemność. Nie spawnuje kryształów i nie odblokowuje misji. Obsługuje natywny stos TakeAll, zrzut z aktualnego dnia oraz ostrożnie rozpoznaną darmową akcję Work/Craft, jeżeli daje wyłącznie cztery kryształy. Działanie Work/Craft na rzeczywistym obiekcie nie zostało zweryfikowane bez danych balansu zapisu; jeżeli akcja nie spełnia warunków, mod jej nie wymusza i zgłasza stan oraz kandydata w logu. W dniu Zazdrości maksymalnie jeden skan co 10 s, po odebraniu czterech sztuk zatrzymuje skan do kolejnego dnia. Poza tym dniem tylko odczyt zegara co 2 s, bez dodatkowego odświeżania listy pracowników. Gra wstrzymana, co-op i niewyznaczony inżynier: brak zbioru.
 
 ## 0.4.3 alpha – płynność gry
 
