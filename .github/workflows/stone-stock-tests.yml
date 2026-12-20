@@ -1,0 +1,29 @@
+name: Stone stock regression
+on:
+  push:
+    paths:
+      - 'src/StoneStock.cs'
+      - 'tests/StoneStockTests.cs'
+      - '.github/workflows/stone-stock-tests.yml'
+  pull_request:
+    paths:
+      - 'src/StoneStock.cs'
+      - 'tests/StoneStockTests.cs'
+      - '.github/workflows/stone-stock-tests.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile real controller with native API doubles and run regressions
+        shell: pwsh
+        run: |
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $controller = Join-Path $PWD 'src\StoneStock.cs'
+          $tests = Join-Path $PWD 'tests\StoneStockTests.cs'
+          & $csc /nologo /target:exe /langversion:5 /codepage:65001 /out:StoneStockTests.exe $controller $tests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\StoneStockTests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
