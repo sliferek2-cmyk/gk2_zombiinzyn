@@ -21,7 +21,9 @@ jobs:
         shell: pwsh
         run: |
           $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-          & $csc /nologo /target:exe /langversion:5 /codepage:65001 /out:StoneStockTests.exe src/StoneStock.cs tests/StoneStockTests.cs
+          $controller = Join-Path $PWD 'src\StoneStock.cs'
+          $tests = Join-Path $PWD 'tests\StoneStockTests.cs'
+          & $csc /nologo /target:exe /langversion:5 /codepage:65001 /out:StoneStockTests.exe $controller $tests
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\StoneStockTests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
