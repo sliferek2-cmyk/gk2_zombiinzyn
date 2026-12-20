@@ -131,7 +131,7 @@ namespace GK2.ZombieEngineer
             if(stacks.Length!=1) return 0;
             int count=Count(stacks[0],id);
             if(count<=0 || count>CrystalPolicy.Batch) return 0;
-            if(!CrystalPolicy.Fits(count,Math.Min(CrystalBudget(id),crystalSchedule.Remaining),count)) return 0;
+            if(!CrystalPolicy.Fits(count,Math.Min(CrystalBudget(id),crystalSchedule.Remaining),count)) { crystalStatus="Limit F6 lub tygodniowy nie pozwala na pełny stos."; return 0; }
             object target=CrystalDestination(id,count,engineer);
             if(target==null) { crystalStatus="Brak miejsca we wspólnej skrzyni."; return 0; }
             int moved=MoveCrystalStack(stacks[0],id,target,count);
@@ -220,7 +220,7 @@ namespace GK2.ZombieEngineer
                 object pos=Read(d,"Position"); if(!(pos is Vector3)) continue;
                 Vector3 p=(Vector3)pos;if(!((Rect)bounds).Contains(new Vector2(p.x,p.z))) continue;
                 object item=Read(d,"Item");int count=Count(item,id);
-                if(!CrystalPolicy.Fits(count,Math.Min(CrystalBudget(id),crystalSchedule.Remaining),count)) continue;
+                if(!CrystalPolicy.Fits(count,Math.Min(CrystalBudget(id),crystalSchedule.Remaining),count)) { crystalStatus="Limit F6 lub tygodniowy nie pozwala na pełny stos."; continue; }
                 object target=CrystalDestination(id,count,engineer); if(target==null) { crystalStatus="Brak miejsca we wspólnej skrzyni."; continue; }
                 int added=0;
                 try { added=MoveCrystalStack(item,id,target,count); }
@@ -263,8 +263,10 @@ namespace GK2.ZombieEngineer
                 EnsureItemNames(); porterChests=null;
                 string id=CrystalItemId(); if(id.Length==0) { crystalStatus="Nie rozpoznano jednoznacznie niebieskiego kryształu."; CrystalNote("Crystal scan: no unique blue-crystal item ID"); return; }
                 crystalStatus="Szukam natywnego stosu na bagnach.";
+                int matchedZones=0;
                 foreach(object scene in Many(Read(world,"gameSceneDataList"))) foreach(object zone in Many(Read(scene,"worldZones"))) {
                     if(!Active(zone)||(!CrystalSwampZone(zone)&&!CrystalPolicy.Swamp(Text(Read(scene,"id"))))) continue;
+                    matchedZones++;
                     int moved=CollectCrystalDrops(scene,zone,id,day,eng);
                     if(moved>0) { RecordCrystals(moved,id); return; }
                     foreach(object guid in Many(Read(zone,"wgoDataList")).Cast<object>().ToArray()) {
@@ -292,7 +294,8 @@ namespace GK2.ZombieEngineer
                         crystalStatus="Rozpoznano źródło, lecz nie potwierdzono bezpiecznej akcji zbioru.";
                     }
                 }
-                CrystalNote("Crystal scan: day="+day+" item="+id+" status="+crystalStatus);
+                if(matchedZones==0) crystalStatus="Nie rozpoznano aktywnej strefy bagien.";
+                CrystalNote("Crystal scan: day="+day+" item="+id+" zones="+matchedZones+" status="+crystalStatus);
             } catch(Exception ex) { crystalFault=true; crystalStatus="Wstrzymano zbiór kryształów. Sprawdź LogOutput.log."; Warn("crystals",ex); }
         }
 

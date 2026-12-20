@@ -26,8 +26,21 @@ public class Registry { public List<string> zombieOnSceneWgoIds=new List<string>
 public class ItemDef { public string id; }
 public class Item { public string id; public int Count; public bool IsEmpty {get{return Count==0;}} public int CanAddItemCountToInventory(ItemDef def,int n,bool slots,Item other,bool deep){return Math.Min(n,Count);} public List<Item> Inventory=new List<Item>(); }
 public class Inventory { public Item Data=new Item{Count=40}; public bool AddItemToInventory(Item stack,Item other,bool deep) {int n=stack.Count;if(n>Data.Count)return false; Data.Inventory.Add(new Item{id=stack.id,Count=n});stack.Count=0;return true;} public void Clear(){Data.Inventory.Clear();} }
-public class Definition { public string interactionType="TakeAll"; public object deathChanceItems; public string id; }
-public class WgoData { public string UniqueId,id; public Zone WorldZoneData; public Definition Definition=new Definition(); public Inventory Inventory=new Inventory(); public object Worker, CraftComponent; public bool IsInteractable{get;set;} public bool isTempObject,IsHidden; }
+public class Definition { public string interactionType="TakeAll"; public object deathChanceItems; public string id; public bool hasInfiniteHp,dropInventoryOnDeath; public Tool toolAction=new Tool(); public int MasteryLock; }
+public class Tool { public string actionableTool="Hand"; }
+public class Expr { public bool HasExpression; public int Num; public int EvaluateInt(WgoData w){return Num;} public float EvaluateFloat(WgoData w){return Num;} }
+public class Chance { public string id="blue_crystal";public bool isStarGroup;public Expr count=new Expr{HasExpression=true,Num=4},chance=new Expr(),minValue=new Expr(); }
+public class Output { public List<Chance> chanceOutputItems=new List<Chance>{new Chance()};public List<object> groupChanceOutputItems=new List<object>(); }
+public class HpModel {public bool IsImmuneToDamage,isDeathDelayed;public int HpValue=2;public int Hp{get{return HpValue;}}public bool HasFullHp{get{return Hp==2;}}public void ApplyDamage(int n){HpValue-=n;}}
+public interface ICraftable{}
+public enum CraftParamsType { Common }
+public class CraftParamsData {public object WorkerOverride{get;set;}public CraftParamsData(string recipe,WgoData w,CraftParamsType kind,int mastery){}}
+public class CraftElementBase {public CraftParamsData Params;public bool IsStarted;public int TotalProgressTicks=3,ProgressTicks;public bool Calculated;public void DoBeforeStartCalculations(ICraftable x){Calculated=true;}}
+public class CraftElement:CraftElementBase{public CraftElement(string id,int n,CraftParamsData p){Params=p;}}
+public class Recipe { public string id="collect_tears",replaceWgoId="empty_tears";public bool isAuto,isHidden,isStarCraft,isFuelCraft,isAutopsyCraft,isObjDestroyCraft,isOneTimeCraft;public List<object> needItems=new List<object>(),needItemsFromWgo=new List<object>();public Output outputItems=new Output(); }
+public class CraftComponent {public List<Recipe> AvailableCrafts=new List<Recipe>{new Recipe()};public CraftElementBase CurrentCraftElement;public bool HasCraftsInQueue{get{return CurrentCraftElement!=null;}}public bool HasPreFinishUpdate;public int Finishes;public CraftElementBase Finished;public bool TryStartCraft(CraftElementBase e){if(!e.Calculated)return false;e.IsStarted=true;CurrentCraftElement=e;return true;} public void UpdateManual(int ticks){CurrentCraftElement.ProgressTicks+=ticks;HasPreFinishUpdate=CurrentCraftElement.ProgressTicks==CurrentCraftElement.TotalProgressTicks;}public void PreFinishUpdate(float time){if(HasPreFinishUpdate && time>=0.6f){Finished=CurrentCraftElement;CurrentCraftElement=null;HasPreFinishUpdate=false;Finishes++;}}}
+
+public class WgoData:ICraftable { public string UniqueId,id; public HpModel HpComponent; public bool Notified; public void NotifyApplyTool(bool wasFull){Notified=wasFull;} public Zone WorldZoneData; public Definition Definition=new Definition(); public Inventory Inventory=new Inventory(); public object Worker, CraftComponent; public bool IsInteractable{get;set;} public bool isTempObject,IsHidden; }
 public class ZombieWgoData:WgoData { }
 public class Zone { public string id="swamp_center"; public Rect wholeZoneRect=new Rect(); public List<string> wgoDataList=new List<string>(); }
 public class SceneData { public string id="world"; public List<Zone> worldZones=new List<Zone>(); public List<Drop> droppedItems=new List<Drop>(),queuedDrops=new List<Drop>(); public void RemoveDrop(Drop d){d.IsRemoving=true;droppedItems.Remove(d);queuedDrops.Remove(d);} }
@@ -74,6 +87,15 @@ namespace GK2.ZombieEngineer {
             Time.realtimeSinceStartup=50;p.RefreshCrystals();check(p.DirectStock(chest.Inventory,"blue_crystal")==4,"repeat refresh never duplicates same pile");
             Game.Instance.GameSave.environmentData.Day=10;var owned=new Drop{Item=new Item{id="blue_crystal",Count=4},IsDroppedFromPlayer=true,SpawnedAtDay=10};scene.droppedItems.Add(owned);
             var newDrop=new Drop{Item=new Item{id="blue_crystal",Count=4},SpawnedAtDay=10};scene.droppedItems.Add(newDrop);Time.realtimeSinceStartup=61;p.RefreshCrystals();check(scene.droppedItems.Contains(owned)&&newDrop.IsRemoving&&p.DirectStock(chest.Inventory,"blue_crystal")==8,"next native day collects real drop but never the player's dropped stack");
+            var source=new WgoData{IsInteractable=true,WorldZoneData=swamp,Definition=new Definition{interactionType="Work",deathChanceItems=new Output()},HpComponent=new HpModel()};
+            check(p.FixedCrystalOutput(source.Definition.deathChanceItems,source,"blue_crystal"),"fixed native four-quantity expression with no explicit chance recognized");
+            ((Output)source.Definition.deathChanceItems).chanceOutputItems[0].id="red_crystal";
+            check(!p.StartCrystalWork(source,"blue_crystal") && source.HpComponent.Hp==2,"other death output never damaged");
+            ((Output)source.Definition.deathChanceItems).chanceOutputItems[0].id="blue_crystal";
+            check(p.StartCrystalWork(source,"blue_crystal") && source.HpComponent.Hp==0 && source.Notified,"tool-free actual crystal node follows native HP and notification APIs");
+            var craft=new CraftComponent();var craftSource=new WgoData{IsInteractable=true,WorldZoneData=swamp,Definition=new Definition{interactionType="Craft"},CraftComponent=craft};
+            craft.AvailableCrafts[0].needItems.Add(new object());check(!p.StartCrystalCraft(craftSource,"blue_crystal",worker)&&craft.Finishes==0,"recipe requiring inputs never started");
+            craft.AvailableCrafts[0].needItems.Clear();check(p.StartCrystalCraft(craftSource,"blue_crystal",worker)&&craft.Finishes==1&&craft.Finished.Params.WorkerOverride==null,"safe collection recipe uses native start, manual progress and prefinish; clears worker override");
             p.DrawCrystals();check(p.collectCrystals.Value,"UI model retains enabled setting");
         }
     }
